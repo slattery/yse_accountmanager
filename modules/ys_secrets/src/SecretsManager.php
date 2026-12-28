@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\ys_secrets;
 
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
@@ -7,7 +9,7 @@ use Drupal\Core\File\FileSystemInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Secets management service.
+ * Secrets management service.
  *
  * Utilities for interacting with the Terminus managed Pantheon secrets file.
  * The 'secrets.json' file should sit on all Pantheon hosted websites. Values
@@ -60,14 +62,14 @@ class SecretsManager implements ContainerInjectionInterface {
     // Get the path to the file created by the Terminus Secrets plugin.
     $path = $this->fileSystem->realpath(self::SECRETS_PATH);
 
-    // Exit early if the file does not exit.
-    if (!file_exists($path)) {
+    // Exit early if the file does not exist.
+    if (!$path || !file_exists($path)) {
       return '';
     }
 
     // Decode the secrets file to access the values.
-    $secrets = json_decode(file_get_contents($path), TRUE);
-    return $secrets[$key] ?? '';
+    $secrets = json_decode((string) file_get_contents($path), TRUE);
+    return (string) ($secrets[$key] ?? '');
   }
 
   /**
@@ -80,7 +82,7 @@ class SecretsManager implements ContainerInjectionInterface {
     // Disable the field since the value is being overridden.
     $field['#attributes']['disabled'] = 'disabled';
     // Let future developers know why this field is disabled.
-    $field['#description'] = $field['#description'] .
+    $field['#description'] = ($field['#description'] ?? '') .
     '<br>This is set with a value stored in the Pantheon secrets.json file.';
   }
 
