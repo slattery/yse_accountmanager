@@ -1,73 +1,81 @@
 <?php
 
-// declare(strict_types=1);.
+declare(strict_types=1);
+
 namespace Drupal\yse_userdata\Plugin\Action;
 
+use Drupal\Core\Action\Attribute\Action;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Session\AccountInterface;
-use Drupal\node\Entity\Node;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\externalauth\AuthmapInterface;
+use Drupal\user\UserDataInterface;
 use Drupal\views_bulk_operations\Action\ViewsBulkOperationsActionBase;
 
 /**
- * Populates fields in userdata store.
- *
- * @Action(
- *  id = "yse_userdata_refresh_action",
- *  label = @Translation("Populates fields in userdata store"),
- *  type = "user",
- *  confirm = TRUE
- * )
+ * Copies the NetID and UPI from the profile of a user to the userdata store.
  */
-final class YseUserdataRefreshAction extends ViewsBulkOperationsActionBase {
+#[Action(
+  id: 'yse_userdata_refresh_action',
+  label: new TranslatableMarkup('Populates fields in userdata store'),
+  type: 'user',
+)]
+final class YseUserdataRefreshAction extends ViewsBulkOperationsActionBase implements ContainerFactoryPluginInterface {
+
+  public function __construct(
+    array $configuration,
+    $plugin_id,
+    $plugin_definition,
+    protected AuthmapInterface $authmap,
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected UserDataInterface $userData,
+  ) {
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
+  }
 
   /**
-   * Going to try without executemultiple or finished etc just to see what the defaults do.
+   * {@inheritdoc}
    */
   public function execute($account = NULL) {
-    // If the user has no cas account then there is limited utility.
-    $netid = \Drupal::service('externalauth.authmap')->get($account->id(), 'cas');
-
-    if (empty($netid)) {
-      $this->messenger()->addWarning('Cannot find authmap entry for ' . $account->getDisplayName() . '. Skipping.');
+    // Without a CAS account there is limited utility.
+    $netid = $account ? $this->authmap->get((int) $account->id(), 'cas') : NULL;
+    if (!$account || empty($netid)) {
+      $this->messenger()->addWarning($this->t('Cannot find authmap entry for @name. Skipping.', ['@name' => $account?->getDisplayName() ?? '']));
       return NULL;
     }
+    $context = ['@name' => $account->getDisplayName(), '@netid' => $netid];
 
-    // Look in profile first for data
-    // add directory lookup later, might be a rare edge case
-    // get nid for matching profile should only be ONE
-    // make constraint TODO.
-    $getprofiles = \Drupal::entityQuery('node')
+    // There should only be one matching profile.
+    $storage = $this->entityTypeManager->getStorage('node');
+    $nids = $storage->getQuery()
       ->accessCheck(FALSE)
       ->condition('type', 'yse_detail_profile')
       ->condition('field_yse_netid', $netid)
-      ->exists('field_yse_upi');
+      ->exists('field_yse_upi')
+      ->execute();
 
-    $profile_nids = $getprofiles->execute();
-
-    // Check for nopes.
-    if (empty($profile_nids)) {
-      $this->messenger()->addWarning('Cannot find profile for ' . $account->getDisplayName() . '. Skipping.');
+    if (!$nids) {
+      $this->messenger()->addWarning($this->t('Cannot find profile for @name. Skipping.', $context));
       return NULL;
     }
-    if (count($profile_nids) > 1) {
-      $this->messenger()->addWarning('Found multiple profiles with netid ' . $netid . ' for ' . $account->getDisplayName() . '. Skipping.');
-      return NULL;
-    }
-
-    $profile = Node::load(reset($profile_nids));
-
-    if ($profile->get('status')->getString() != '1') {
-      $this->messenger()->addWarning('Found unpublished profile for ' . $account->getDisplayName() . '. Skipping.');
+    if (count($nids) > 1) {
+      $this->messenger()->addWarning($this->t('Found multiple profiles with netid @netid for @name. Skipping.', $context));
       return NULL;
     }
 
-    $set_netid = $profile->get('field_yse_netid')->getString();
-    $set_upi   = $profile->get('field_yse_upi')->getString();
-    // Might inject service along with account.
-    if (!empty($set_netid) && !empty($set_upi)) {
-      \Drupal::service('user.data')->set('yse_userdata', $account->id(), 'upi', $set_upi);
-      \Drupal::service('user.data')->set('yse_userdata', $account->id(), 'netid', $set_netid);
-      return $this->messenger()->addMessage('Userdata store populated for ' . $account->getDisplayName() . ' ' . $set_upi . '. Success.');
+    /** @var \Drupal\node\NodeInterface $profile */
+    $profile = $storage->load(reset($nids));
+    if (!$profile->isPublished()) {
+      $this->messenger()->addWarning($this->t('Found unpublished profile for @name. Skipping.', $context));
+      return NULL;
     }
+
+    $upi = $profile->get('field_yse_upi')->getString();
+    $this->userData->set('yse_userdata', $account->id(), 'upi', $upi);
+    $this->userData->set('yse_userdata', $account->id(), 'netid', $profile->get('field_yse_netid')->getString());
+    $this->messenger()->addMessage($this->t('Userdata store populated for @name @upi. Success.', $context + ['@upi' => $upi]));
+    return NULL;
   }
 
   /**
