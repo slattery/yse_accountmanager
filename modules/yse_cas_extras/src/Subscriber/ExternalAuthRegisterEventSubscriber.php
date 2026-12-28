@@ -44,9 +44,10 @@ class ExternalAuthRegisterEventSubscriber implements EventSubscriberInterface {
   }
 
   /**
-   *  Set priorities to populate bag before normal CAS Attribute process.
+   * Set priorities to populate bag before normal CAS Attribute process.
    *  From drupal docs: Event subscribers with higher priority numbers get executed first
    */
+
   /**
    * {@inheritdoc}
    */
@@ -60,49 +61,49 @@ class ExternalAuthRegisterEventSubscriber implements EventSubscriberInterface {
    *
    * @param \Drupal\externalauth\Event\ExternalAuthRegisterEvent $event
    *   The ExternalAuthRegisterEvent containing property information.
-   *   gives you UserInterface $account, $provider, $authname, $data = NULL
+   *   gives you UserInterface $account, $provider, $authname, $data = NULL.
    */
   public function onRegister(ExternalAuthRegisterEvent $event) {
-
-    
 
     $ysecas = $event->getAuthname();
     $yseusr = $event->getAccount();
     $ysepro = $event->getProvider();
 
-    if ($ysepro == 'cas'){
+    if ($ysepro == 'cas') {
       if ($this->casattsettings->get('field.sync_frequency') !== CasAttributesSettings::SYNC_FREQUENCY_NEVER) {
 
         $ysemgr = \Drupal::service('yse_userdata.manager');
         $yseobj = $ysemgr->lookupkey($ysecas);
-        $ysedat = $yseobj->fetchUserdata('yalesites_dirproxy');  //hopefully this is still cached!
-        
-        foreach( ['title','upi','netid'] as $k ){
-          if ($ysedat[$k]) { 
+        // Hopefully this is still cached!
+        $ysedat = $yseobj->fetchUserdata('yalesites_dirproxy');
+
+        foreach (['title', 'upi', 'netid'] as $k) {
+          if ($ysedat[$k]) {
             $yseobj->setUserdata($yseusr->id(), $k, $ysedat[$k]);
-            // kind of like 
-            // \Drupal::service('user.data')->set('yse_userdata', $yseusr->id(), 'upi', $ysedat['upi'] );
+            // Kind of like
+            // \Drupal::service('user.data')->set('yse_userdata', $yseusr->id(), 'upi', $ysedat['upi'] );.
           }
         }
 
-        // Create profile stub
+        // Create profile stub.
         $notuniq = \Drupal::entityQuery('node')
           ->accessCheck(FALSE)
           ->condition('type', 'yse_detail_profile')
           ->condition('field_yse_netid', $ysecas);
         $collisions = $notuniq->count()->execute();
-        // add some updateOK flag in the future
-        if ($collisions == 0){
-          $target_migration     = 'yse_accountmgr_migrateusers';
-          $cache = \Drupal::cache()->get("hash:{$target_migration}:{$ysecas}");
-          //might change to tempstore over cache, more appropriate.
-          $migrateprops         = $cache->data; // not sure this is plugnplay yet
-          //dpr($cache->data, $return = FALSE, $name = 'mogrationcheck');
-          //\Drupal\yse_userdata\Traits\YseProfileRepackagingTrait
-          $packed               = !empty($migrateprops) ? array_merge($migrateprops, $ysedat) : $ysedat;
-          $profileprops         = $this->profileprep($packed);
-          //could run a separate cache check for yse_migration_csv_users key....
-          //or can I look into migration data directly?
+        // Add some updateOK flag in the future.
+        if ($collisions == 0) {
+          $target_migration = 'yse_accountmgr_migrateusers';
+          $cache            = \Drupal::cache()->get("hash:{$target_migration}:{$ysecas}");
+          // Might change to tempstore over cache, more appropriate.
+          // Not sure this is plugnplay yet.
+          $migrateprops = $cache->data;
+          // dpr($cache->data, $return = FALSE, $name = 'mogrationcheck');
+          // \Drupal\yse_userdata\Traits\YseProfileRepackagingTrait.
+          $packed       = !empty($migrateprops) ? array_merge($migrateprops, $ysedat) : $ysedat;
+          $profileprops = $this->profileprep($packed);
+          // Could run a separate cache check for yse_migration_csv_users key....
+          // or can I look into migration data directly?
           $profileprops['type'] = 'yse_detail_profile';
           $profileprops['uid']  = $yseusr->id();
           $profile_storage      = \Drupal::entityTypeManager()->getStorage('node');
@@ -112,4 +113,5 @@ class ExternalAuthRegisterEventSubscriber implements EventSubscriberInterface {
       }
     }
   }
+
 }

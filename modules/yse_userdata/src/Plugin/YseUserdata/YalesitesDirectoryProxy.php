@@ -7,7 +7,6 @@ use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\yse_userdata\YseUserdataException;
 use GuzzleHttp\ClientInterface;
-use GuzzleHttp\Psr7;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Exception\ServerException;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -76,7 +75,7 @@ class YalesitesDirectoryProxy extends YseUserdataPluginBase {
    */
   public function __construct(array $configuration, $plugin_id, array $plugin_definition, CacheBackendInterface $cache_service, ConfigFactoryInterface $config_factory, ClientInterface $http_client) {
     parent::__construct($configuration, $plugin_id, $plugin_definition, $cache_service, $config_factory);
-    // querymap below is banking on the config overrides service doing its job before this get
+    // Querymap below is banking on the config overrides service doing its job before this get.
     $this->queryConfig = $config_factory->get('yse_userdata.yse_userdata_plugin.yalesites_directory_proxy');
     $this->httpClient = $http_client;
   }
@@ -117,13 +116,11 @@ class YalesitesDirectoryProxy extends YseUserdataPluginBase {
       $userdata = $this->gatherAttributes($ysdirrec);
     }
     elseif ($ysdirrec && is_string($ysdirrec)) {
-      //I should pass an Ecxeption here to allow try/catch at the caller.
+      // I should pass an Ecxeption here to allow try/catch at the caller.
     }
     else {
       \Drupal::logger('yse_userdata')->notice('Directory returned a malformed result for user %lookupkey', ['%lookupkey' => $this->lookupkey]);
     }
-
-
 
     if (empty($this->netid) && empty($this->getNetid())) {
       if (isset($userdata['netid'])) {
@@ -157,13 +154,13 @@ class YalesitesDirectoryProxy extends YseUserdataPluginBase {
    * {@inheritdoc}
    */
   protected function dofetchUserdata($key = NULL) {
-    // awkward to say fetch here but get and set are for the user object only.
+    // Awkward to say fetch here but get and set are for the user object only.
     if ($key === NULL) {
       return $this->userdata;
     }
     else {
       $this->validateKey($key, __FUNCTION__);
-      return isset($this->userdata[$key]) ? $this->userdata[$key] : NULL;
+      return $this->userdata[$key] ?? NULL;
     }
   }
 
@@ -175,16 +172,18 @@ class YalesitesDirectoryProxy extends YseUserdataPluginBase {
 
     $path = \Drupal::service('file_system')->realpath('private://secrets.json');
     $secretsobj = json_decode(file_get_contents($path), TRUE);
-    //dpr($secretsobj, $return = FALSE, $name = 'shhhh');
+    // dpr($secretsobj, $return = FALSE, $name = 'shhhh');.
+    // $this->queryConfig->get('ys_directory_service_host', FALSE);.
+    $host = $secretsobj['ys_directory_service_host'];
+    // $this->queryConfig->get('ys_directory_service_path', FALSE);
+    $path = $secretsobj['ys_directory_service_path'];
+    // $this->queryConfig->get('ys_directory_service_name', FALSE);
+    $name = $secretsobj['ys_directory_service_name'];
+    // $this->queryConfig->get('ys_directory_service_pass', FALSE);
+    $pass = $secretsobj['ys_directory_service_pass'];
 
-    $host = $secretsobj['ys_directory_service_host']; //$this->queryConfig->get('ys_directory_service_host', FALSE);
-    $path = $secretsobj['ys_directory_service_path']; //$this->queryConfig->get('ys_directory_service_path', FALSE);
-    $name = $secretsobj['ys_directory_service_name']; //$this->queryConfig->get('ys_directory_service_name', FALSE);
-    $pass = $secretsobj['ys_directory_service_pass']; //$this->queryConfig->get('ys_directory_service_pass', FALSE);
-
-    // if the lookupkey comes to us as exactly 8 numeric chars we can change the 'lookupkey' parameter key to 'upi'
-    // but that would only be useful for migrations, not CAS regulated registrations
-
+    // If the lookupkey comes to us as exactly 8 numeric chars we can change the 'lookupkey' parameter key to 'upi'
+    // but that would only be useful for migrations, not CAS regulated registrations.
     if (!empty($name) && !empty($pass)) {
 
       $lookupkey = $this->lookupkey;
@@ -202,7 +201,7 @@ class YalesitesDirectoryProxy extends YseUserdataPluginBase {
         if (is_array($results)) {
           if ($results['root']) {
             $errmsg = $results['root']['message'];
-            //Exception here for try/catch in caller
+            // Exception here for try/catch in caller.
             \Drupal::logger('yse_userdata')->notice('Lookup did not return a recordfor %lookupkey: %errmsg', ['%lookupkey' => $this->lookupkey, '%errmsg' => $errmsg]);
           }
           elseif ($results['ServiceResponse']) {
@@ -216,14 +215,14 @@ class YalesitesDirectoryProxy extends YseUserdataPluginBase {
           }
           else {
             \Drupal::logger('yse_userdata')->notice('Server did not contain a record for %lookupkey', ['%lookupkey' => $this->lookupkey]);
-            //Exception here for try/catch in caller
+            // Exception here for try/catch in caller.
             return FALSE;
           }
         }
         else {
           $type = gettype($results);
           \Drupal::logger('yse_userdata')->notice('json_decode failed with data of type %type for user %lookupkey', ['%type' => $type, '%lookupkey' => $this->lookupkey]);
-          //Exception here for try/catch in caller
+          // Exception here for try/catch in caller.
           return FALSE;
         }
 
@@ -245,28 +244,25 @@ class YalesitesDirectoryProxy extends YseUserdataPluginBase {
         \Drupal::logger('yse_userdata')->notice("Error: %err", ['%err', $errmsg]);
       }
       catch (RequestException $e) {
-        //network badness
+        // Network badness.
         \Drupal::logger('yse_userdata')->notice("A network error occurred.");
       }
       catch (\Exception $e) {
-        // fallback, in case of other exception
+        // fallback, in case of other exception.
         \Drupal::logger('yse_userdata')->notice("An error occurred.");
       }
     }
   }
 
-
   /**
-   * gatherAttributes
+   * GatherAttributes
    * Reform a directory record and make it a flat userdata array
    *
    * @param array $rec
    *   The attribute value to compare against.
-   *
    */
   protected function gatherAttributes(array $rec) {
-    // should have a validate thing here.
-
+    // Should have a validate thing here.
     if (is_array($rec)) {
 
       $user_data = [];
@@ -313,7 +309,7 @@ class YalesitesDirectoryProxy extends YseUserdataPluginBase {
         $user_data['upi'] = $rec['Upi'];
       }
 
-      // sideband sidebar - post* are considered staff but ydir sets faculty
+      // Sideband sidebar - post* are considered staff but ydir sets faculty.
       if ($side_band['title'] && (preg_match("/postdoc/i", $side_band['title']) || preg_match("/post-doc/i", $side_band['title']) || preg_match("/post doc/i", $side_band['title']))) {
         $side_band['hasrole'] = 'staff';
       }
@@ -321,19 +317,18 @@ class YalesitesDirectoryProxy extends YseUserdataPluginBase {
         $side_band['hasrole'] = 'staff';
       }
 
-      //just separating this to keep the side_band quality known
+      // Just separating this to keep the side_band quality known.
       if ($rec['hasEmployeeRole'] == 'Y' || $rec['hasAffiliateRole'] == 'Y') {
         $side_band['hasrole'] = 'staff';
       }
 
-
-      // set up these atts for Role Mapping
+      // Set up these atts for Role Mapping
       // Role Mapping is performed for CAS Attributes, so not found here.
       if ($rec['hasEmployeeRole'] == 'Y') {
         $user_data['hasEmployeeRole'] = 'Y';
         if ($side_band['hasrole'] && $side_band['hasrole'] == 'staff') {
-          //hasEmployeeRole status unknown until we catalog views, etc for role vs type.
-          //action depends on CAS Attributes config, elsewhere.
+          // hasEmployeeRole status unknown until we catalog views, etc for role vs type.
+          // action depends on CAS Attributes config, elsewhere.
           $user_data['hasStaffRole'] = 'Y';
         }
       }
@@ -361,8 +356,8 @@ class YalesitesDirectoryProxy extends YseUserdataPluginBase {
       if ($rec['hasAffiliateRole'] == 'Y') {
         $user_data['hasAffiliateRole'] = 'Y';
         if ($side_band['hasrole'] && $side_band['hasrole'] == 'staff') {
-          //hasEmployeeRole status unknown until we catalog views, etc for role vs type.
-          //action depends on CAS Attributes config, elsewhere.
+          // hasEmployeeRole status unknown until we catalog views, etc for role vs type.
+          // action depends on CAS Attributes config, elsewhere.
           $user_data['hasStaffRole'] = 'Y';
         }
       }
@@ -373,4 +368,5 @@ class YalesitesDirectoryProxy extends YseUserdataPluginBase {
       \Drupal::logger('yse_userdata')->notice('Web service response is missing "Record" element for user %lookupkey', ['%lookupkey' => $this->lookupkey]);
     }
   }
+
 }

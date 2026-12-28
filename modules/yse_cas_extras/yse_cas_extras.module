@@ -4,10 +4,9 @@
  * @file
  * Examples demonstrating how to implement and invoke hooks.
  */
+
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
-use Drupal\yse_cas_extras\Form\BulkCasAddUsers;
-
 
 /**
  * Implements hook_help().
@@ -30,12 +29,10 @@ function yse_cas_extras_help($route_name, RouteMatchInterface $route_match) {
   return NULL;
 }
 
-
 /**
  * Implements hook_form_FORM_ID_alter().
  */
 function yse_cas_extras_form_bulk_add_cas_users_alter(&$form, FormStateInterface $form_state, $form_id) {
-  // from Drupal\yse_cas_extras\Form\BulkCasAddUsers
+  // From Drupal\yse_cas_extras\Form\BulkCasAddUsers.
   $form['actions']['submit']['#submit'][] = '\Drupal\yse_cas_extras\Form\BulkCasAddUsers::parseLines';
 }
-

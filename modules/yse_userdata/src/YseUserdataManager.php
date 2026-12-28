@@ -132,12 +132,14 @@ class YseUserdataManager implements YseUserdataManagerInterface {
    */
   public function lookupkey($lookupkey) {
     if (!isset($this->lookupkeys[$lookupkey])) {
-      //we don't load this with use or svc whats up????
+      // We don't load this with use or svc whats up????
       if (empty($lookupkey)) {
-        return; //need exception here
+        // Need exception here.
+        return;
       }
       elseif (is_numeric($lookupkey) && strlen($lookupkey) == 8) {
-        $netid = NULL; //we have a UPI
+        // We have a UPI.
+        $netid = NULL;
       }
       else {
         $netid = $lookupkey;
@@ -176,4 +178,3 @@ class YseUserdataManager implements YseUserdataManagerInterface {
   }
 
 }
-

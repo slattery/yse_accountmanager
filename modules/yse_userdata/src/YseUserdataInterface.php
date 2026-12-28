@@ -8,26 +8,26 @@ namespace Drupal\yse_userdata;
 interface YseUserdataInterface {
 
   /**
-   * userdata not loaded.
+   * Userdata not loaded.
    */
   const NOT_LOADED = 0;
 
   /**
-   * userdata loaded by code.
+   * Userdata loaded by code.
    */
   const LOADED_BY_CODE = 1;
 
   /**
-   * userdata loaded from cache.
+   * Userdata loaded from cache.
    */
   const LOADED_FROM_CACHE = 2;
 
   /**
-   * userdata loaded from user.data store.
+   * Userdata loaded from user.data store.
    */
   const LOADED_FROM_QUERY = 3;
 
- /**
+  /**
    * Gets the lookupkey for a query to an external resource.
    *
    * @return string|null
@@ -35,7 +35,7 @@ interface YseUserdataInterface {
    */
   public function getLookupkey();
 
- /**
+  /**
    * Gets the netid for a user.
    *
    * @return string|null
@@ -84,11 +84,11 @@ interface YseUserdataInterface {
    */
   public function fetchUserdata($plugin_id, $key = NULL);
 
-    /**
+  /**
    * Reads a userdata element in user.data store.
    *
    * @param mixed|string $u
-   *   The id of the userdata object or lookup ids or UserInterface user object
+   *   The id of the userdata object or lookup ids or UserInterface user object.
    * @param mixed|null $key
    *   A key to determine the userdata element to be returned. If NULL, the
    *   entire userdata will be returned.
@@ -103,7 +103,7 @@ interface YseUserdataInterface {
    * Sets a userdata element in user.data store.
    *
    * @param mixed|string $u
-   *   The id of the userdata object or lookup ids or UserInterface user object
+   *   The id of the userdata object or lookup ids or UserInterface user object.
    * @param mixed $key
    *   A key to determine the userdata element to be changed.
    * @param mixed $value
@@ -165,4 +165,3 @@ interface YseUserdataInterface {
   public function saveUserdataToCache($plugin_id, array $tags = []);
 
 }
-

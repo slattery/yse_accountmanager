@@ -2,7 +2,6 @@
 
 namespace Drupal\yse_cas_extras\Subscriber;
 
-use Drupal\cas\CasPropertyBag;
 use Drupal\cas\Event\CasPostLoginEvent;
 use Drupal\cas\Service\CasHelper;
 use Drupal\cas\Service\CasUserManager;
@@ -19,14 +18,14 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 class CasPostLoginEventSubscriber implements EventSubscriberInterface {
 
   /**
-   * local mgr.
+   * Local mgr.
    *
    * @var string
    */
   protected $casusermanager;
 
   /**
-   * local bagger.
+   * Local bagger.
    *
    * @var string
    */
@@ -50,7 +49,6 @@ class CasPostLoginEventSubscriber implements EventSubscriberInterface {
    * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
    *   The configuration factory to get module settings.
    */
-
   public function __construct(CasBaggagehandler $baggage_handler, CasUserManager $cas_user_manager, ConfigFactoryInterface $config_factory) {
     $this->baggagehandler = $baggage_handler;
     $this->casusermanager = $cas_user_manager;
@@ -58,9 +56,10 @@ class CasPostLoginEventSubscriber implements EventSubscriberInterface {
   }
 
   /**
-   *  Set priorities to populate bag before normal CAS Attribute process.
+   * Set priorities to populate bag before normal CAS Attribute process.
    *  From drupal docs: Event subscribers with higher priority numbers get executed first
    */
+
   /**
    * {@inheritdoc}
    */
@@ -79,21 +78,22 @@ class CasPostLoginEventSubscriber implements EventSubscriberInterface {
   public function onPostLogin(CasPostLoginEvent $event) {
     $yseusr = $event->getAccount();
     $ysecas = $this->casusermanager->getCasUsernameForAccount($yseusr->id());
-    
-    
+
     if ($this->casattsettings->get('field.sync_frequency') == CasAttributesSettings::SYNC_FREQUENCY_EVERY_LOGIN) {
 
       $ysemgr = \Drupal::service('yse_userdata.manager');
       $yseobj = $ysemgr->lookupkey($ysecas);
-      $ysedat = $yseobj->fetchUserdata('yalesites_dirproxy');  //hopefully this is still cached but every login is harsh
+      // Hopefully this is still cached but every login is harsh.
+      $ysedat = $yseobj->fetchUserdata('yalesites_dirproxy');
 
-      foreach( ['title','upi'] as $k ){
-        if ($ysedat[$k]) { 
+      foreach (['title', 'upi'] as $k) {
+        if ($ysedat[$k]) {
           $yseobj->setUserdata($yseusr->id(), $k, $ysedat[$k]);
-          // kind of like 
-          // \Drupal::service('user.data')->set('yse_userdata', $yseusr->id(), 'upi', $ysedat['upi'] );
+          // Kind of like
+          // \Drupal::service('user.data')->set('yse_userdata', $yseusr->id(), 'upi', $ysedat['upi'] );.
         }
       }
     }
   }
+
 }

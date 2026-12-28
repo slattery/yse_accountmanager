@@ -5,10 +5,8 @@
  * Enables the use of personal and site-wide contact forms.
  */
 
-use Drupal\Core\Url;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
-use Drupal\user\Entity\User;
 
 /**
  * Implements hook_help().
@@ -20,11 +18,10 @@ function yse_userdata_help($route_name, RouteMatchInterface $route_match) {
       $output = '';
       $output .= '<h3>' . t('About') . '</h3>';
       $output .= '<p>' . t('The YSE User Data module saves Directory lookup data in the user.data store rather than in entity fields.') . '</p>';
-      $output .- '<p>' . t('Huge debt to  https://git.drupalcode.org/project/file_mdm/ for its example of plugin structure.') . '</p>';
+      $output . -'<p>' . t('Huge debt to  https://git.drupalcode.org/project/file_mdm/ for its example of plugin structure.') . '</p>';
       return $output;
   }
 }
-
 
 /**
  * Implements hook_form_FORM_ID_alter().
@@ -34,37 +31,37 @@ function yse_userdata_help($route_name, RouteMatchInterface $route_match) {
  * @see \Drupal\user\ProfileForm::form()
  */
 function yse_userdata_form_user_form_alter(&$form, FormStateInterface $form_state) {
-  // make sure that we are allowing lookups system wide before altering this form
+  // Make sure that we are allowing lookups system wide before altering this form.
   $lookups_enabled = \Drupal::configFactory()->getEditable('yse_userdata.settings')->get('enable_directory_lookups');
-  
-  if ((bool)$lookups_enabled){
+
+  if ((bool) $lookups_enabled) {
     $form['directory_lookups'] = [
-        '#type' => 'details',
-        '#title' => t('Directory Attributes'),
-        '#open' => TRUE,
-        '#weight' => 5,
+      '#type' => 'details',
+      '#title' => t('Directory Attributes'),
+      '#open' => TRUE,
+      '#weight' => 5,
     ];
     $account = $form_state->getFormObject()->getEntity();
     // TBD must determine if this is masquerade safe.
     if (!\Drupal::currentUser()->isAnonymous() && $account->id()) {
-        $account_upi   = \Drupal::service('user.data')->get('yse_userdata', $account->id(), 'upi');
-        $account_title = \Drupal::service('user.data')->get('yse_userdata', $account->id(), 'utitle');
+      $account_upi   = \Drupal::service('user.data')->get('yse_userdata', $account->id(), 'upi');
+      $account_title = \Drupal::service('user.data')->get('yse_userdata', $account->id(), 'utitle');
 
-        $disable_entry = empty(array_intersect(['administrator'], \Drupal::currentUser()->getRoles()));
+      $disable_entry = empty(array_intersect(['administrator'], \Drupal::currentUser()->getRoles()));
     }
     $form['directory_lookups']['upi'] = [
-        '#type' => 'textfield',
-        '#title' => t('UPI Attribute'),
-        '#disabled' => $disable_entry,
-        '#default_value' => $account_upi ?? null,
-        '#description' => t('Your UPI number. Used for SSO and other functions.'),
+      '#type' => 'textfield',
+      '#title' => t('UPI Attribute'),
+      '#disabled' => $disable_entry,
+      '#default_value' => $account_upi ?? NULL,
+      '#description' => t('Your UPI number. Used for SSO and other functions.'),
     ];
     $form['directory_lookups']['utitle'] = [
-        '#type' => 'textfield',
-        '#title' => t('Title Attribute'),
-        '#disabled' => $disable_entry,
-        '#default_value' => $account_title ?? null,
-        '#description' => t('Your title as found in the directory. May differ in profiles.'),
+      '#type' => 'textfield',
+      '#title' => t('Title Attribute'),
+      '#disabled' => $disable_entry,
+      '#default_value' => $account_title ?? NULL,
+      '#description' => t('Your title as found in the directory. May differ in profiles.'),
     ];
     $form['actions']['submit']['#submit'][] = 'yse_userdata_user_profile_form_submit';
   }
@@ -115,4 +112,3 @@ function yse_userdata_form_user_admin_settings_submit($form, FormStateInterface 
     ->set('enable_directory_lookups', $form_state->getValue('enable_directory_lookups'))
     ->save();
 }
-

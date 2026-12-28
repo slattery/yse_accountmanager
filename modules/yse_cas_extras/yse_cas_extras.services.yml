@@ -25,4 +25,3 @@ services:
   logger.channel.yse_cas_extras:
     parent: logger.channel_base
     arguments: ['yse_cas_extras']
-

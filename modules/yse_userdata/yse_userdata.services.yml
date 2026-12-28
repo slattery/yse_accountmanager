@@ -15,4 +15,3 @@ services:
       - { name: cache.bin }
     factory: cache_factory:get
     arguments: ['yse_userdata']
-

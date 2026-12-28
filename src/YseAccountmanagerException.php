@@ -10,7 +10,7 @@ class YseAccountmanagerException extends \Exception {
   /**
    * Constructs a YseAccountmanagerException object.
    */
-  public function __construct($message, $plugin_id = NULL, $method = NULL, \Exception $previous = NULL) {
+  public function __construct($message, $plugin_id = NULL, $method = NULL, ?\Exception $previous = NULL) {
     $msg = $message;
     $msg .= $plugin_id ? " (plugin: {$plugin_id})" : "";
     $msg .= $method ? " (method: {$method})" : "";

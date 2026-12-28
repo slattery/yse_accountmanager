@@ -2,7 +2,6 @@
 
 namespace Drupal\yse_userdata\Plugin\YseUserdata;
 
-use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Form\FormStateInterface;
@@ -166,7 +165,6 @@ abstract class YseUserdataPluginBase extends PluginBase implements YseUserdataPl
     $this->configuration['cache']['override'] = (bool) $form_state->getValue([$this->getPluginId(), 'override']);
     $this->configuration['cache']['settings'] = $form_state->getValue([$this->getPluginId(), 'cache_details', 'settings']);
     // @codingStandardsIgnoreEnd
-
     $config = $this->getConfigObject(TRUE);
     $config->set('configuration', $this->configuration);
     if ($config->getOriginal('configuration') != $config->get('configuration')) {
@@ -181,7 +179,7 @@ abstract class YseUserdataPluginBase extends PluginBase implements YseUserdataPl
     if (!$lookupkey) {
       throw new YseUserdataException('Missing $lookupkey argument', $this->getPluginId(), __FUNCTION__);
     }
-    if (!is_numeric($lookupkey)){
+    if (!is_numeric($lookupkey)) {
       $lookupkey = strtolower($lookupkey);
     }
 
@@ -189,17 +187,17 @@ abstract class YseUserdataPluginBase extends PluginBase implements YseUserdataPl
     return $this;
   }
 
-    /**
+  /**
    * {@inheritdoc}
    */
   public function setNetid($netid) {
     if (!$netid) {
       throw new YseUserdataException('Missing netid argument', $this->getPluginId(), __FUNCTION__);
     }
-    if (is_numeric($netid)){
+    if (is_numeric($netid)) {
       throw new YseUserdataException('NetID malformed', $this->getPluginId(), __FUNCTION__);
     }
-    if (!ctype_alnum($netid)){
+    if (!ctype_alnum($netid)) {
       throw new YseUserdataException('NetID is malformed', $this->getPluginId(), __FUNCTION__);
     }
 
@@ -211,8 +209,8 @@ abstract class YseUserdataPluginBase extends PluginBase implements YseUserdataPl
    * {@inheritdoc}
    */
   public function getLookupkey() {
-     // if someone just sets netid and nothing else, assume that is the lookupkey.
-    if ( empty($this->lookupkey) && !empty($this->netid) ){
+    // If someone just sets netid and nothing else, assume that is the lookupkey.
+    if (empty($this->lookupkey) && !empty($this->netid)) {
       $this->setLookupkey($this->netid);
     }
     return $this->lookupkey;
@@ -249,12 +247,11 @@ abstract class YseUserdataPluginBase extends PluginBase implements YseUserdataPl
     return (bool) $this->userdata;
   }
 
-
-    /**
+  /**
    * {@inheritdoc}
    */
   public function loadUserdataFromQuery() {
-    
+
     if (($this->userdata = $this->doFetchUserdataFromQuery()) === NULL) {
       $this->isUserdataLoaded = YseUserdataInterface::NOT_LOADED;
     }
@@ -275,7 +272,6 @@ abstract class YseUserdataPluginBase extends PluginBase implements YseUserdataPl
    *   In case there were significant errors reading from file.
    */
   abstract protected function doFetchUserdataFromQuery();
-
 
   /**
    * {@inheritdoc}
@@ -318,7 +314,7 @@ abstract class YseUserdataPluginBase extends PluginBase implements YseUserdataPl
       }
     }
 
-    if (empty($this->netid) && empty($this->getNetid())){
+    if (empty($this->netid) && empty($this->getNetid())) {
       // I would put error here but this gets called to see if a cache lookup is possible, and so
       // this means every request.
       return FALSE;
@@ -331,8 +327,8 @@ abstract class YseUserdataPluginBase extends PluginBase implements YseUserdataPl
    * {@inheritdoc}
    */
   public function fetchUserdata($key = NULL) {
-    // fetchUserdata sources data from another source than user.data, the returned data can be cached 
-    // and stored in later calls for use in get/set operations on cache or user.data store
+    // fetchUserdata sources data from another source than user.data, the returned data can be cached
+    // and stored in later calls for use in get/set operations on cache or user.data store.
     if (!$this->getLookupkey()) {
       throw new YseUserdataException("No Lookup key specified", $this->getPluginId(), __FUNCTION__);
     }
@@ -361,7 +357,6 @@ abstract class YseUserdataPluginBase extends PluginBase implements YseUserdataPl
    */
   abstract protected function dofetchUserdata($key = NULL);
 
-
   /**
    * {@inheritdoc}
    */
@@ -370,11 +365,11 @@ abstract class YseUserdataPluginBase extends PluginBase implements YseUserdataPl
       return FALSE;
     }
 
-    // object needs to have netid to get past this, refactor for better prior checks
+    // Object needs to have netid to get past this, refactor for better prior checks
     // and/or type definitions for userdata.
-    if (empty($this->netid) && empty($this->getNetid())){  
+    if (empty($this->netid) && empty($this->getNetid())) {
       $this->logger->error('@plugin_id userdata must have netid to save to cache.', [
-        '@plugin_id' => $this->getPluginId() ?? ''
+        '@plugin_id' => $this->getPluginId() ?? '',
       ]);
       return FALSE;
     }
@@ -393,13 +388,13 @@ abstract class YseUserdataPluginBase extends PluginBase implements YseUserdataPl
   }
 
   /**
-   * returns Userdata to save to cache.
+   * Returns Userdata to save to cache.
    *
    * @return mixed
    *   The Userdata to be cached.
    */
   protected function fetchUserdataToCache() {
-    // reserve the right to override this per plugin?
+    // Reserve the right to override this per plugin?
     // possibly too late to manipulate for netid property setting.
     return $this->userdata;
   }

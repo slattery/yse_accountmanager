@@ -14,7 +14,6 @@ use Psr\Log\LoggerInterface;
 /**
  * Class UserextrasPostRowSaveEventSubscriber. *
  */
-
 class UserextrasPostRowSaveEventSubscriber implements EventSubscriberInterface {
 
   use \Drupal\yse_userdata\Traits\YseProfileRepackagingTrait;
@@ -25,7 +24,7 @@ class UserextrasPostRowSaveEventSubscriber implements EventSubscriberInterface {
    * @var \Drupal\externalauth\AuthmapInterface
    */
   protected $authmap;
-  
+
   /**
    * The user data service.
    *
@@ -48,15 +47,13 @@ class UserextrasPostRowSaveEventSubscriber implements EventSubscriberInterface {
    * @param \Drupal\user\UserDataInterface $user_data
    *   The user data service.
    * @param \Psr\Log\LoggerInterface $logger_interface
-   *  The yse_userdata logger.
+   *   The yse_userdata logger.
    */
-
   public function __construct(AuthmapInterface $auth_map, UserDataInterface $user_data, LoggerInterface $logger_interface) {
     $this->authmap = $auth_map;
     $this->userdata = $user_data;
     $this->logger = $logger_interface;
   }
-
 
   /**
    * {@inheritdoc}
@@ -66,6 +63,7 @@ class UserextrasPostRowSaveEventSubscriber implements EventSubscriberInterface {
     $events[MigrateEvents::POST_ROW_SAVE] = ['onPostRowSave'];
     return $events;
   }
+
   /**
    * Helper method to check if the current migration has redirects in its source.
    *
@@ -78,9 +76,9 @@ class UserextrasPostRowSaveEventSubscriber implements EventSubscriberInterface {
   protected function purposeCheck(EventBase $event, array $criteria) : array {
     $migration            = $event->getMigration();
     $source_configuration = $migration->getSourceConfiguration();
-    $allowed = [];
-    foreach( $criteria as $c ){
-      if (!empty($source_configuration[$c]) && $source_configuration[$c] == TRUE) { 
+    $allowed              = [];
+    foreach ($criteria as $c) {
+      if (!empty($source_configuration[$c]) && $source_configuration[$c] == TRUE) {
         $allowed[$c] = TRUE;
       }
     }
@@ -95,22 +93,22 @@ class UserextrasPostRowSaveEventSubscriber implements EventSubscriberInterface {
    */
   public function onPostRowSave(MigratePostRowSaveEvent $event) : void {
 
-    $is_allowed = self::purposeCheck($event,['add_cas','add_profiles']);
-    if (empty($is_allowed)){
-      // nothing to do here
+    $is_allowed = self::purposeCheck($event, ['add_cas', 'add_profiles']);
+    if (empty($is_allowed)) {
+      // Nothing to do here.
       return;
     }
 
-    //$mid  = $event->getMigration()->id();      //yse_user_import_students etc
-    $row  = $event->getRow();
-    $csv  = $row->getSource();
-    $out  = $row->getDestination();
+    // $mid  = $event->getMigration()->id();      //yse_user_import_students etc
+    $row = $event->getRow();
+    $csv = $row->getSource();
+    $out = $row->getDestination();
 
-    //UserInterface includes AccountInterface methods
+    // UserInterface includes AccountInterface methods.
     /** @var \Drupal\user\UserInterface $account */
     $account = user_load_by_mail($csv['email']);
 
-    if ($account && $account instanceof UserInterface){
+    if ($account && $account instanceof UserInterface) {
       $provider = 'cas';
       $authname = $csv['netid'];
       $upi = $csv['upi'];
@@ -123,23 +121,23 @@ class UserextrasPostRowSaveEventSubscriber implements EventSubscriberInterface {
       }
 
       if ($is_allowed['add_profiles']) {
-        // Create profile stub
+        // Create profile stub.
         $notuniq = \Drupal::entityQuery('node')
-        ->accessCheck(FALSE)
-        ->condition('type', 'yse_detail_profile')
-        ->condition('field_yse_netid', $authname);
+          ->accessCheck(FALSE)
+          ->condition('type', 'yse_detail_profile')
+          ->condition('field_yse_netid', $authname);
         $collisions = $notuniq->count()->execute();
-        // add some updateOK flag in the future
-        if ($collisions == 0){
+        // Add some updateOK flag in the future.
+        if ($collisions == 0) {
           $ysedat = array_merge($csv, $out);
-          if(empty($ysedat['name'])){
-            $ysedat['name'] =  $ysedat['firstname'] . ' ' . $ysedat['lastname'];
+          if (empty($ysedat['name'])) {
+            $ysedat['name'] = $ysedat['firstname'] . ' ' . $ysedat['lastname'];
           }
           $ysedat['primary_affiliation'] = strtoupper($out['roles'][0]);
-          //\Drupal\yse_userdata\Traits\YseProfileRepackagingTrait
-          $profileprops         = $this->profileprep($ysedat);
-          //could run a separate cache check for yse_migration_csv_users key....
-          //or can I look into migration data directly?
+          // \Drupal\yse_userdata\Traits\YseProfileRepackagingTrait
+          $profileprops = $this->profileprep($ysedat);
+          // Could run a separate cache check for yse_migration_csv_users key....
+          // or can I look into migration data directly?
           $profileprops['type'] = 'yse_detail_profile';
           $profileprops['uid']  = $uid;
           $profile_storage      = \Drupal::entityTypeManager()->getStorage('node');
@@ -149,4 +147,5 @@ class UserextrasPostRowSaveEventSubscriber implements EventSubscriberInterface {
       }
     }
   }
+
 }

@@ -44,11 +44,10 @@ class BulkCasAddUsers extends FormBase {
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {}
 
-
-/**
- * {@inheritdoc}
- */
-public static function parseLines(array &$form, FormStateInterface $form_state) {
+  /**
+   * {@inheritdoc}
+   */
+  public static function parseLines(array &$form, FormStateInterface $form_state) {
     $roles = array_filter($form_state->getValue('roles'));
     unset($roles[RoleInterface::AUTHENTICATED_ID]);
     $roles = array_keys($roles);
@@ -96,10 +95,10 @@ public static function parseLines(array &$form, FormStateInterface $form_state) 
    */
   public static function userAdd($cas_username, array $roles, $email_hostname, array &$context) {
     $cas_user_manager = \Drupal::service('cas.user_manager');
-    //$cas_bag_handler  = \Drupal::service('yse_cas_extras.baggagehandler');
+    // $cas_bag_handler  = \Drupal::service('yse_cas_extras.baggagehandler');
     $event_dispatcher = \Drupal::service('event_dispatcher');
 
-    // skip an line if drupal user found.
+    // Skip an line if drupal user found.
     $existing_uid = $cas_user_manager->getUidForCasUsername($cas_username);
     if ($existing_uid && $context) {
       $context['results']['messages']['already_exists'][] = $cas_username;
@@ -110,52 +109,51 @@ public static function parseLines(array &$form, FormStateInterface $form_state) 
     // We model our dispatch on the autoregister portion of the cas.user_manager service login
     // We build the email ourselves without a ticket to parse.
     $cas_init = $cas_username . '@' . $email_hostname;
-    $cas_atts = ['roles' => $roles, 'mail' => $cas_init ];
+    $cas_atts = ['roles' => $roles, 'mail' => $cas_init];
 
-   // $cas_property_bag = $cas_bag_handler->openNewCasPropertyBag($cas_username, $cas_atts);
+    // $cas_property_bag = $cas_bag_handler->openNewCasPropertyBag($cas_username, $cas_atts);
     $cas_property_bag = new CasPropertyBag($cas_username);
     $cas_property_bag->setAttributes($cas_atts);
     $cas_pre_register_event = new CasPreRegisterEvent($cas_property_bag);
-    // we need to preserve manual role choices and have a fallback email
+    // We need to preserve manual role choices and have a fallback email.
     $cas_pre_register_event->setPropertyValues($cas_atts);
 
     $event_dispatcher->dispatch($cas_pre_register_event, CasHelper::EVENT_PRE_REGISTER);
-    // the dispatched event should trigger the subscriber to populate the CAS attributes  
+    // The dispatched event should trigger the subscriber to populate the CAS attributes
     // it is assumed that the event object can be passed on and used below with those attributes.
     try {
       /** @var \Drupal\user\UserInterface $user */
-     //uncomment to find out what we have
-     //dpr($cas_pre_register_event->getCasPropertyBag(), $return = FALSE, $name = 'bulkaddatts');
-     //dpr($cas_pre_register_event->getPropertyValues(), $return = FALSE, $name = 'bulkaddprops');
-     if (empty($cas_pre_register_event->getCasPropertyBag()->getAttribute('email'))){
-      throw new CasLoginException("Cannot register, CAS user not found.", CasLoginException::SUBSCRIBER_DENIED_REG); 
-     }
+      // Uncomment to find out what we have
+      // dpr($cas_pre_register_event->getCasPropertyBag(), $return = FALSE, $name = 'bulkaddatts');
+      // dpr($cas_pre_register_event->getPropertyValues(), $return = FALSE, $name = 'bulkaddprops');.
+      if (empty($cas_pre_register_event->getCasPropertyBag()->getAttribute('email'))) {
+        throw new CasLoginException("Cannot register, CAS user not found.", CasLoginException::SUBSCRIBER_DENIED_REG);
+      }
 
       $user = $cas_user_manager->register($cas_property_bag->getOriginalUsername(), $cas_pre_register_event->getDrupalUsername(), $cas_pre_register_event->getPropertyValues());
 
       // ExternalAuthRegisterEvent: after successful user entity creation,
-      // a subscriber for ExternalAuthRegisterEvent will take care of user.data
-      if ($context){
+      // a subscriber for ExternalAuthRegisterEvent will take care of user.data.
+      if ($context) {
         $context['results']['messages']['created'][] = $user->toLink()->toString();
       }
     }
     catch (CasLoginException $e) {
-      // catching CasLoginException because cas already passes on the ExternalAuthRegisterException
+      // Catching CasLoginException because cas already passes on the ExternalAuthRegisterException
       // with message from CasLoginException::USERNAME_ALREADY_EXISTS) but we test above so not sure why.
-
       \Drupal::logger('cas')->error('ExternalAuthRegisterException when registering user with name %name: %e', [
         '%name' => $cas_username,
         '%e' => $e->getMessage(),
       ]);
 
-      if ($context){
+      if ($context) {
         $context['results']['messages']['errors'][] = $cas_username;
       }
       return;
     }
   }
 
-   /**
+  /**
    * Complete CAS user creation batch process.
    *
    * Callback for batch_set().
@@ -195,5 +193,5 @@ public static function parseLines(array &$form, FormStateInterface $form_state) 
       ]));
     }
   }
-}
 
+}

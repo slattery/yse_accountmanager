@@ -2,7 +2,6 @@
 
 namespace Drupal\yse_userdata\Plugin\Annotation;
 
-
 use Drupal\Component\Annotation\Plugin;
 
 /**
@@ -42,4 +41,3 @@ class YseUserdata extends Plugin {
   public $help;
 
 }
-

@@ -20,7 +20,7 @@ interface YseUserdataPluginInterface extends ContainerFactoryPluginInterface, Pl
   public static function defaultConfiguration();
 
   /**
-   * Sets the Lookup key of the file UPI or netid
+   * Sets the Lookup key of the file UPI or netid.
    *
    * @param string $lookupkey
    *   A NetID.
@@ -32,7 +32,7 @@ interface YseUserdataPluginInterface extends ContainerFactoryPluginInterface, Pl
    */
   public function setLookupkey($lookupkey);
 
-   /**
+  /**
    * Sets the NetID of the file.
    *
    * @param string $netid
@@ -45,7 +45,7 @@ interface YseUserdataPluginInterface extends ContainerFactoryPluginInterface, Pl
    */
   public function setNetid($netid);
 
- /**
+  /**
    * Gets the lookupkey for a query to an external resource.
    *
    * @return string|null
@@ -53,7 +53,7 @@ interface YseUserdataPluginInterface extends ContainerFactoryPluginInterface, Pl
    */
   public function getLookupkey();
 
- /**
+  /**
    * Gets the netid for a user.
    *
    * @return string|null
@@ -103,7 +103,7 @@ interface YseUserdataPluginInterface extends ContainerFactoryPluginInterface, Pl
    */
   public function loadUserdataFromCache();
 
-    /**
+  /**
    * Loads file userdata from query set up by plugin using lookupkey as key.
    *
    * @return bool
@@ -113,7 +113,6 @@ interface YseUserdataPluginInterface extends ContainerFactoryPluginInterface, Pl
    *   In case there were significant errors reading from query.
    */
   public function loadUserdataFromQuery();
-
 
   /**
    * Gets a Userdata element.

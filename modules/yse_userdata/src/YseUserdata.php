@@ -1,8 +1,9 @@
 <?php
-// HUGE debt to https://git.drupalcode.org/project/file_mdm/-/tree/8.x-2.x
 
+// HUGE debt to https://git.drupalcode.org/project/file_mdm/-/tree/8.x-2.x
 namespace Drupal\yse_userdata;
 
+use Drupal\user\Entity\User;
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\user\UserDataInterface;
 use Drupal\user\UserInterface;
@@ -55,7 +56,7 @@ class YseUserdata implements YseUserdataInterface {
    */
   protected $plugins = [];
 
-   /**
+  /**
    * Constructs a YseUserdata object.
    *
    * @param \Drupal\yse_userdata\Plugin\YseUserdataPluginManager $plugin_manager
@@ -76,17 +77,18 @@ class YseUserdata implements YseUserdataInterface {
     $this->netid = $net_id;
     $this->userData = $user_data;
   }
+
   /**
    * {@inheritdoc}
    */
   public function getLookupkey() {
-     // if someone just sets netid and nothing else, assume that is the lookupkey.
-     if ( empty($this->lookupkey) && !empty($this->netid) ){
-        $this->setLookupkey($this->netid);
-      }
-      return $this->lookupkey;
+    // If someone just sets netid and nothing else, assume that is the lookupkey.
+    if (empty($this->lookupkey) && !empty($this->netid)) {
+      $this->setLookupkey($this->netid);
+    }
+    return $this->lookupkey;
   }
-  
+
   /**
    * {@inheritdoc}
    */
@@ -98,7 +100,7 @@ class YseUserdata implements YseUserdataInterface {
    * {@inheritdoc}
    */
   public function getYseUserdataPlugin($plugin_id) {
-    // userdata id will be the id value in the userdata id field of the plugin itself, how it is named in the system
+    // Userdata id will be the id value in the userdata id field of the plugin itself, how it is named in the system.
     if (!isset($this->plugins[$plugin_id])) {
       try {
         $this->plugins[$plugin_id] = $this->pluginManager->createInstance($plugin_id);
@@ -116,7 +118,7 @@ class YseUserdata implements YseUserdataInterface {
    * {@inheritdoc}
    */
   public function getExpectedKeys($plugin_id, $options = NULL) {
-    // check to see if the keys we need to do the job are present
+    // Check to see if the keys we need to do the job are present.
     try {
       if ($plugin = $this->getYseUserdataPlugin($plugin_id)) {
         $keys = $plugin->getExpectedKeys($options);
@@ -136,7 +138,7 @@ class YseUserdata implements YseUserdataInterface {
     return $keys;
   }
 
- /**
+  /**
    * {@inheritdoc}
    */
   public function fetchUserdata($plugin_id, $key = NULL) {
@@ -151,7 +153,7 @@ class YseUserdata implements YseUserdataInterface {
     catch (\Exception $e) {
       $this->logger->error('Error getting @plugin_id@key userdata for @lookupkey. Message: @message', [
         '@plugin_id' => $plugin_id ?? '',
-        '@key' => $key ? ' ('. var_export($key, TRUE) . ')' : '',
+        '@key' => $key ? ' (' . var_export($key, TRUE) . ')' : '',
         '@lookupkey' => $this->lookupkey ?? '',
         '@message' => $e->getMessage() ?? '',
       ]);
@@ -164,12 +166,12 @@ class YseUserdata implements YseUserdataInterface {
    * {@inheritdoc}
    */
   public function setUserdata($u, $key, $value) {
-    // getUserdata assumed lookup is complete and you are writing to cache and/or user object for an Expected Key
+    // getUserdata assumed lookup is complete and you are writing to cache and/or user object for an Expected Key.
     $uid = $this->forageForUid($u);
-    if ($uid){
-        $this->userData->set('yse_userdata', $uid, $key, $value);
-        $stored = $this->getUserdata($uid, $key);
-        return $stored;
+    if ($uid) {
+      $this->userData->set('yse_userdata', $uid, $key, $value);
+      $stored = $this->getUserdata($uid, $key);
+      return $stored;
     }
     return NULL;
   }
@@ -178,19 +180,19 @@ class YseUserdata implements YseUserdataInterface {
    * {@inheritdoc}
    */
   public function getUserdata($u, $key = NULL) {
-    // getUserdata assumed lookup is complete and you are looking in cache or user object for Expected Keys
+    // getUserdata assumed lookup is complete and you are looking in cache or user object for Expected Keys.
     $uid = $this->forageForUid($u);
-    if ($uid){
+    if ($uid) {
       $gotten = $this->userData->get('yse_userdata', $uid, $key);
       if (!empty($gotten)) {
         return $gotten;
-      } else {
+      }
+      else {
         return NULL;
       }
     }
     return NULL;
   }
-
 
   /**
    * {@inheritdoc}
@@ -232,24 +234,30 @@ class YseUserdata implements YseUserdataInterface {
     return FALSE;
   }
 
-
-  protected function forageForUid($u){
+  /**
+   *
+   */
+  protected function forageForUid($u) {
     $uid = NULL;
 
-    if (empty($u)){ 
-        $uid = NULL;
-    } elseif ($u instanceof UserInterface){
-        $uid = $u->id();
-    } elseif (is_numeric($u) && \Drupal\user\Entity\User::load($u)){
-        $uid = $u;
-    } elseif (is_numeric($u) && strlen($u) == 8){
-        $uid = NULL;
-        $this->logger->error('YSE Userdata: UPI submitted. Acceptable values are netID, drupal userid, or User object.');
-    } elseif (is_string($u) && \Drupal::hasService('cas.user_manager') ){
-        // assume it is a lookupkey
-        $cas_usermgr = \Drupal::service('cas.user_manager');
-        $cas_useruid = $cas_usermgr->getUidForCasUsername($u);
-        $uid = $cas_useruid ?: NULL;
+    if (empty($u)) {
+      $uid = NULL;
+    }
+    elseif ($u instanceof UserInterface) {
+      $uid = $u->id();
+    }
+    elseif (is_numeric($u) && User::load($u)) {
+      $uid = $u;
+    }
+    elseif (is_numeric($u) && strlen($u) == 8) {
+      $uid = NULL;
+      $this->logger->error('YSE Userdata: UPI submitted. Acceptable values are netID, drupal userid, or User object.');
+    }
+    elseif (is_string($u) && \Drupal::hasService('cas.user_manager')) {
+      // Assume it is a lookupkey.
+      $cas_usermgr = \Drupal::service('cas.user_manager');
+      $cas_useruid = $cas_usermgr->getUidForCasUsername($u);
+      $uid = $cas_useruid ?: NULL;
     }
     return $uid;
   }

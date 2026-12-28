@@ -2,10 +2,13 @@
 
 namespace Drupal\yse_userdata\Traits;
 
+/**
+ *
+ */
 trait YseProfileRepackagingTrait {
 
   /**
-   * Map userdata response on to YSE specific profile entity
+   * Map userdata response on to YSE specific profile entity.
    *
    * YOU WILL PROBABLY NEED TO ADD UID AFTERWARDS!!!
    *
@@ -17,7 +20,6 @@ trait YseProfileRepackagingTrait {
    * @return array|null
    *   An array ready to add to a new YSE profile object.
    */
-
   public function profileprep($ysedat) {
 
     $ysedat = self::primarytypetarget($ysedat);
@@ -25,8 +27,7 @@ trait YseProfileRepackagingTrait {
     if ($ysedat['primary_affiliation'] == 'STUDENT') {
       $ysedat = self::studenttypetarget($ysedat);
     }
-    //I need to maybe keep passing YSEDAT around and return it.
-
+    // I need to maybe keep passing YSEDAT around and return it.
     $profileprepped = [];
     $profileprepped['title'] = $ysedat['name'];
     $profileprepped['field_profile_name_surnames'] = $ysedat['lastname'];
@@ -54,10 +55,13 @@ trait YseProfileRepackagingTrait {
     return $profileprepped;
   }
 
+  /**
+   *
+   */
   public function studenttypetarget($ysedat) {
-    //joint,jointdegree,degree
+    // joint,jointdegree,degree.
     $manager = \Drupal::entityTypeManager()->getStorage('taxonomy_term');
-    //student_degree_extras
+    // student_degree_extras.
     if (!empty($ysedat["joint"])) {
       $types = $manager->loadTree('student_degrees_extra', 0, NULL, FALSE);
       $xtraterms = [];
@@ -73,12 +77,12 @@ trait YseProfileRepackagingTrait {
       }
     }
 
-    //student_degree_types
+    // student_degree_types.
     if (!empty($ysedat["degree"])) {
       $degreetree = $manager->loadTree('student_degree_types', 0, 2, FALSE);
       $degreeterms = [];
       foreach ($degreetree as $term) {
-        // we only want to load 2nd level
+        // We only want to load 2nd level.
         if (!empty($term->parents)) {
           $degreeterms[strtolower($term->name)] = $term->tid;
         }
@@ -94,14 +98,18 @@ trait YseProfileRepackagingTrait {
     }
 
     if ($ysedat["expgraddate"]) {
-      $yse4ys = date_parse($ysedat["expgraddate"]); //should always give us YYYY
+      // Should always give us YYYY.
+      $yse4ys = date_parse($ysedat["expgraddate"]);
       $ysedat["year_integer"] = $yse4ys["year"];
     }
     return $ysedat;
   }
 
+  /**
+   *
+   */
   public function primarytypetarget($ysedat) {
-    // vocab should be a config setting - in a trait though?
+    // Vocab should be a config setting - in a trait though?
     $manager = \Drupal::entityTypeManager()->getStorage('taxonomy_term');
     $types = $manager->loadTree('admin_primary_resource_types', 0, NULL, FALSE);
     $typeterms = [];
@@ -109,7 +117,6 @@ trait YseProfileRepackagingTrait {
       $typeterms[strtolower($term->name)] = $term->tid;
     }
     // $typeterms = ['faculty' => 23, 'student' => 25, 'postdoc' => 812, 'staff' => 24]
-
     if ($ysedat['title'] && (preg_match("/postdoc/i", $ysedat['title']) || preg_match("/post-doc/i", $ysedat['title']) || preg_match("/post doc/i", $ysedat['title']))) {
       $primarytype = 'postdoc';
     }
@@ -131,16 +138,14 @@ trait YseProfileRepackagingTrait {
   }
 
   /**
-   * slugify
+   * Slugify.
    *
    * @param string $str
-   *    the string needing slugifying.
+   *   the string needing slugifying.
    *
    * @return string|null
-   *    the slugged string.
-   *
+   *   the slugged string.
    */
-
   protected function slugify($string) {
     $string = iconv('UTF-8', 'ASCII//TRANSLIT', $string);
     $string = preg_replace('/[^a-z0-9- ]/i', '', $string);
@@ -151,5 +156,3 @@ trait YseProfileRepackagingTrait {
   }
 
 }
-
-
