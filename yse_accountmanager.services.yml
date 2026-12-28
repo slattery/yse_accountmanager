@@ -10,6 +10,6 @@ services:
     arguments: ['yse_accountmanager']
   yse_accountmanager.subscriber.migrate.accountextras:
     class: Drupal\yse_accountmanager\Subscriber\UserextrasPostRowSaveEventSubscriber
-    arguments: ['@externalauth.authmap','@user.data','@logger.channel.yse_accountmanager']
+    arguments: ['@externalauth.authmap', '@user.data', '@entity_type.manager']
     tags:
       - { name: 'event_subscriber' }
