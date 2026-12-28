@@ -1,0 +1,70 @@
+yse_userdata_cache:
+  type: mapping
+  label: 'Cache settings'
+  mapping:
+    enabled:
+      type: boolean
+      label: 'Cache directory data'
+    expiration:
+      type: integer
+      label: 'Lifetime in seconds'
+    disallowed_paths:
+      type: sequence
+      label: 'Disallowed paths'
+      sequence:
+        type: string
+        label: 'Path'
+
+yse_userdata.settings:
+  type: config_object
+  label: 'YSE User data settings'
+  mapping:
+    enable_directory_lookups:
+      type: boolean
+      label: 'Show directory attributes on the user form'
+    userdata_cache:
+      type: yse_userdata_cache
+      label: 'Directory data cache'
+
+yse_userdata.yse_userdata_plugin.*:
+  type: config_object
+  label: 'Directory lookup plugin'
+  mapping:
+    configuration:
+      type: mapping
+      label: 'Plugin configuration'
+      mapping:
+        cache:
+          type: mapping
+          label: 'Cache'
+          mapping:
+            override:
+              type: boolean
+              label: 'Override the general cache settings'
+            settings:
+              type: yse_userdata_cache
+              label: 'Cache settings'
+
+yse_userdata.yse_userdata_plugin.yalesites_directory_proxy:
+  type: config_object
+  label: 'YaleSites directory service'
+  mapping:
+    enable_directory_lookups:
+      type: boolean
+      label: 'Enable directory lookups'
+    ys_directory_service_host:
+      type: string
+      label: 'Host'
+    ys_directory_service_path:
+      type: string
+      label: 'Path'
+    ys_directory_service_name:
+      type: string
+      label: 'User name'
+    ys_directory_service_pass:
+      type: string
+      label: 'Password'
+
+action.configuration.yse_userdata_refresh_action:
+  type: action_configuration_default
+  label: 'Populate credentials from profile data'

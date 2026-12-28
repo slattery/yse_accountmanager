@@ -2,5 +2,13 @@
   "name": "slattery/yse_accountmanager",
   "description": "User and Profile functions",
   "type": "drupal-custom-module",
-  "license": "GPL-2.0-or-later"
+  "license": "GPL-2.0-or-later",
+  "require": {
+    "php": ">=8.3",
+    "drupal/cas": "^3.1",
+    "drupal/cas_attributes": "^3.0@beta",
+    "drupal/core": "^11.5",
+    "drupal/externalauth": "^2",
+    "drupal/views_bulk_operations": "^4"
+  }
 }

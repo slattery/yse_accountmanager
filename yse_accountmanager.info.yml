@@ -1,5 +1,11 @@
 name: YSE Account Manager
 type: module
 description: User and Profile functions
-core_version_requirement: '^9 || ^10'
+core_version_requirement: ^11.5
+version: v3.0.0
 package: YSE WebOps
+dependencies:
+  - drupal:migrate
+  - drupal:node
+  - externalauth:externalauth
+  - yse_accountmanager:yse_userdata

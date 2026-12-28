@@ -1,6 +1,12 @@
 name: YSE CAS Extras
 type: module
 description: Attribute lookup support for register and login
-core_version_requirement: '^9 || ^10'
+core_version_requirement: ^11.5
+version: v3.0.0
 package: YSE WebOps
-
+dependencies:
+  - cas:cas
+  - cas_attributes:cas_attributes
+  - drupal:node
+  - externalauth:externalauth
+  - yse_accountmanager:yse_userdata
