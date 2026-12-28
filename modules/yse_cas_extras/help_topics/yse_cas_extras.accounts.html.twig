@@ -1,0 +1,24 @@
+---
+label: 'Using directory data for CAS accounts'
+top_level: true
+related:
+  - yse_userdata.attributes
+---
+{% set settings_link_text %}{% trans %}CAS Attributes settings{% endtrans %}{% endset %}
+{% set settings_link = render_var(help_route_link(settings_link_text, 'cas_attributes.settings')) %}
+{% set bulk_link_text %}{% trans %}Bulk Add CAS Users{% endtrans %}{% endset %}
+{% set bulk_link = render_var(help_route_link(bulk_link_text, 'cas.bulk_add_cas_users')) %}
+<h2>{% trans %}Goal{% endtrans %}</h2>
+<p>{% trans %}Fill in the accounts of users who log in with CAS with data from the Yale directory.{% endtrans %}</p>
+<h2>{% trans %}Choosing when to look users up{% endtrans %}</h2>
+<p>{% trans %}In {{ settings_link }}, choose when to sync the user fields:{% endtrans %}</p>
+<ul>
+  <li>{% trans %}<strong>Never</strong>: the directory is not used. The username is the NetID, and there is no profile. Users can't be added in bulk.{% endtrans %}</li>
+  <li>{% trans %}<strong>Initial registration only</strong>: a new account gets the name from the directory, and a profile. After that, you can change the title of the user.{% endtrans %}</li>
+  <li>{% trans %}<strong>Every login</strong>: the title and the UPI are also updated each time the user logs in. The username and the profile stay the same.{% endtrans %}</li>
+</ul>
+<p>{% trans %}CAS always finds the account by the NetID, so changing the username is safe. Two accounts can't have the same username: a second person with the same name can't register. An administrator can rename the first account.{% endtrans %}</p>
+<h2>{% trans %}Mapping fields and roles{% endtrans %}</h2>
+<p>{% trans %}The directory data can be used like attributes from CAS, for example <code>email</code>, <code>department</code> or <code>hasFacultyRole</code>. The value of roles is <code>Y</code>.{% endtrans %}</p>
+<h2>{% trans %}Adding several users{% endtrans %}</h2>
+<p>{% trans %}{{ bulk_link }} also uses the directory. NetIDs that are not in the directory are not added.{% endtrans %}</p>

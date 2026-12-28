@@ -1,0 +1,15 @@
+---
+label: 'Importing users with CAS accounts and profiles'
+top_level: true
+related:
+  - yse_userdata.attributes
+---
+<h2>{% trans %}Goal{% endtrans %}</h2>
+<p>{% trans %}Import users with a migration, so that they can log in with CAS and have a profile.{% endtrans %}</p>
+<h2>{% trans %}Steps{% endtrans %}</h2>
+<ol>
+  <li>{% trans %}Create a migration to users. Its source needs the properties <code>email</code>, <code>netid</code> and <code>upi</code>. The email address must be the one of the created account.{% endtrans %}</li>
+  <li>{% trans %}To let the users log in with CAS, add <code>add_cas: true</code> to the source.{% endtrans %}</li>
+  <li>{% trans %}To create a profile for each user, add <code>add_profiles: true</code> to the source. The type of the profile is the first role of the user. A profile is only published if there is a matching term in the vocabulary <em>admin_primary_resource_types</em>.{% endtrans %}</li>
+  <li>{% trans %}Run the migration. Users that already have a profile with their NetID don't get another one.{% endtrans %}</li>
+</ol>

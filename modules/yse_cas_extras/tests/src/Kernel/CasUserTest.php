@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\yse_cas_extras\Kernel;
 
+use Drupal\yse_cas_extras\Form\BulkCasAddUsers;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -88,6 +89,10 @@ class CasUserTest extends CasUserTestBase {
     $this->assertSame('as123', $user->getAccountName());
     $this->assertSame('as123@example.com', $user->getEmail());
     $this->assertSame([], $this->stored($user));
+    // Users can't be added in bulk, because this needs the directory.
+    $context = [];
+    BulkCasAddUsers::userAdd('bj45', [], 'example.com', $context);
+    $this->assertSame(['errors' => ['bj45']], $context['results']['messages']);
     $this->assertSame([], $this->profiles());
     $this->assertSame([], $this->requests);
   }
