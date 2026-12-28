@@ -1,12 +1,17 @@
 <?php
 
-namespace Drupal\yse_userdata\Plugin\Annotation;
+declare(strict_types=1);
 
+namespace Drupal\yse_userdata\Plugin\Annotation;
 
 use Drupal\Component\Annotation\Plugin;
 
 /**
  * Defines a Plugin annotation object for YseUserdata plugins.
+ *
+ * New plugins should use the attribute instead.
+ *
+ * @see \Drupal\yse_userdata\Attribute\YseUserdata
  *
  * @Annotation
  */
@@ -42,4 +47,3 @@ class YseUserdata extends Plugin {
   public $help;
 
 }
-

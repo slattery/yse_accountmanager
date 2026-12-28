@@ -1,7 +1,7 @@
-# YaleSites Secrets Mannager
+# YaleSites secrets
 
 The YaleSites upstream project and all of its configurations are stored in a
-public repository. As a result sensative information such as API keys are stored
+public repository. As a result sensitive information such as API keys are stored
 in the Pantheon secrets.json file instead of the standard Drupal config YAML
 files. Utilities in this module help to load API keys from the secrets file at
 runtime.
@@ -9,7 +9,7 @@ runtime.
 ## How to add a secret API key to the platform
 
 Step 1. Within the Drupal interface add a fake API key with the value 'HIDDEN'.
-Config-export the changes to store the value as stagged configuration. For
+Config-export the changes to store the value as staged configuration. For
 example, see: web/profiles/custom/yalesites_profile/config/sync/mailchimp_transactional.settings.yml
 
 Step 2. Disable the API key field within the Drupal interface using a

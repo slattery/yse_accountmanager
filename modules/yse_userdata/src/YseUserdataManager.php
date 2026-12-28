@@ -1,11 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\yse_userdata;
 
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
-use Drupal\Core\StreamWrapper\StreamWrapperManagerInterface;
-use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\user\UserDataInterface;
 use Drupal\yse_userdata\Plugin\YseUserdataPluginManager;
 use Psr\Log\LoggerInterface;
@@ -15,21 +15,12 @@ use Psr\Log\LoggerInterface;
  */
 class YseUserdataManager implements YseUserdataManagerInterface {
 
-  use StringTranslationTrait;
-
   /**
    * The YseUserdata plugin manager.
    *
    * @var \Drupal\yse_userdata\Plugin\YseUserdataPluginManager
    */
   protected $pluginManager;
-
-  /**
-   * The stream wrapper manager.
-   *
-   * @var \Drupal\Core\StreamWrapper\StreamWrapperManagerInterface
-   */
-  protected $streamWrapperManager;
 
   /**
    * The yse_userdata logger.
@@ -60,13 +51,6 @@ class YseUserdataManager implements YseUserdataManagerInterface {
   protected $lookupkeys = [];
 
   /**
-   * Holds are lookups enabled setting.
-   *
-   * @var \Drupal\Core\Cache\CacheBackendInterface
-   */
-  protected $lookupsEnabled;
-
-  /**
    * The user data service.
    *
    * @var \Drupal\user\UserDataInterface
@@ -78,8 +62,6 @@ class YseUserdataManager implements YseUserdataManagerInterface {
    *
    * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
    *   The config factory.
-   * @param \Drupal\Core\StreamWrapper\StreamWrapperManagerInterface $stream_wrapper_manager
-   *   The stream wrapper manager.
    * @param \Drupal\yse_userdata\Plugin\YseUserdataPluginManager $plugin_manager
    *   The YseUserdata plugin manager.
    * @param \Psr\Log\LoggerInterface $logger_interface
@@ -89,59 +71,31 @@ class YseUserdataManager implements YseUserdataManagerInterface {
    * @param \Drupal\user\UserDataInterface $user_data
    *   The user data service.
    */
-  public function __construct(ConfigFactoryInterface $config_factory, StreamWrapperManagerInterface $stream_wrapper_manager, YseUserdataPluginManager $plugin_manager, LoggerInterface $logger_interface, CacheBackendInterface $cache_service, UserDataInterface $user_data) {
+  public function __construct(ConfigFactoryInterface $config_factory, YseUserdataPluginManager $plugin_manager, LoggerInterface $logger_interface, CacheBackendInterface $cache_service, UserDataInterface $user_data) {
     $this->pluginManager = $plugin_manager;
-    $this->streamWrapperManager = $stream_wrapper_manager;
     $this->configFactory = $config_factory;
     $this->logger = $logger_interface;
     $this->cache = $cache_service;
     $this->userData = $user_data;
-    $this->lookupsEnabled = $this->configFactory->get('yse_userdata.settings')->get('enable_directory_lookups');
-  }
-
-  /**
-   * Returns an hash for the lookupkey, not used currently.
-   *
-   * @param string $lookupkey
-   *   The lookupkey to a file.
-   *
-   * @return string
-   *   An hash string.
-   */
-  protected function calculateHash($lookupkey) {
-    // Sanitize lookupkey removing duplicate slashes, if any.
-    // @see http://stackoverflow.com/questions/12494515/remove-unnecessary-slashes-from-path
-    $lookupkey = preg_replace('/([^:])(\/{2,})/', '$1/', $lookupkey);
-    // If lookupkey is invalid and no local file path exists, return NULL.
-    if (!$this->streamWrapperManager->isValidlookupkey($lookupkey) && !\Drupal::service('file_system')->realpath($lookupkey)) {
-      return NULL;
-    }
-    // Return a hash of the lookupkey.
-    return hash('sha256', $lookupkey);
   }
 
   /**
    * {@inheritdoc}
    */
   public function has($lookupkey) {
-    return $this->lookupkey() ? TRUE : FALSE;
+    return isset($this->lookupkeys[$lookupkey]);
   }
 
   /**
    * {@inheritdoc}
    */
   public function lookupkey($lookupkey) {
+    if (empty($lookupkey)) {
+      return NULL;
+    }
     if (!isset($this->lookupkeys[$lookupkey])) {
-      //we don't load this with use or svc whats up????
-      if (empty($lookupkey)) {
-        return; //need exception here
-      }
-      elseif (is_numeric($lookupkey) && strlen($lookupkey) == 8) {
-        $netid = NULL; //we have a UPI
-      }
-      else {
-        $netid = $lookupkey;
-      }
+      // A number of 8 digits is a UPI.
+      $netid = is_numeric($lookupkey) && strlen((string) $lookupkey) === 8 ? NULL : $lookupkey;
       $this->lookupkeys[$lookupkey] = new YseUserdata($this->pluginManager, $this->logger, $lookupkey, $netid, $this->userData);
     }
     return $this->lookupkeys[$lookupkey];
@@ -151,6 +105,8 @@ class YseUserdataManager implements YseUserdataManagerInterface {
    * {@inheritdoc}
    */
   public function deleteCachedUserdata($lookupkey) {
+    // The plugins store NetIDs in lowercase.
+    $lookupkey = strtolower((string) $lookupkey);
     foreach (array_keys($this->pluginManager->getDefinitions()) as $plugin_id) {
       $this->cache->delete("hash:{$plugin_id}:{$lookupkey}");
     }
@@ -176,4 +132,3 @@ class YseUserdataManager implements YseUserdataManagerInterface {
   }
 
 }
-

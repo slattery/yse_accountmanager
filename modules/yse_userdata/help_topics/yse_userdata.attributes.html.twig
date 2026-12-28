@@ -1,0 +1,16 @@
+---
+label: 'Directory data of users'
+top_level: true
+---
+{% set settings_link_text %}{% trans %}Account settings{% endtrans %}{% endset %}
+{% set settings_link = render_var(help_route_link(settings_link_text, 'entity.user.admin_form')) %}
+<h2>{% trans %}Goal{% endtrans %}</h2>
+<p>{% trans %}See and change the UPI and the title of a user, as found in the Yale directory.{% endtrans %}</p>
+<h2>{% trans %}Showing the data on the user form{% endtrans %}</h2>
+<ol>
+  <li>{% trans %}In {{ settings_link }}, select <em>Enable the Directory lookups for additional userdata</em>, and save.{% endtrans %}</li>
+  <li>{% trans %}Edit a user. The data is in <em>Directory Attributes</em>.{% endtrans %}</li>
+</ol>
+<p>{% trans %}Only users with the role <em>administrator</em> can change the data. They can't change the title of CAS users if it is updated from the directory each time the user logs in.{% endtrans %}</p>
+<h2>{% trans %}Copying the data from profiles{% endtrans %}</h2>
+<p>{% trans %}The action <em>YSE Users: Populate credentials from profile data</em> copies the NetID and the UPI from the profile of a user. Add it to a view of users with <em>Views Bulk Operations</em>. It skips users without a CAS account, and users without exactly one published profile.{% endtrans %}</p>

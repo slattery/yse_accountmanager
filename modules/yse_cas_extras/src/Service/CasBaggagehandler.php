@@ -1,82 +1,49 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\yse_cas_extras\Service;
 
 use Drupal\cas\CasPropertyBag;
-use Drupal\cas\Event\CasPreRegisterEvent;
-use Drupal\cas_attributes\Form\CasAttributesSettings;
-use Drupal\Component\Serialization\Json;
-use Drupal\cas\Service\CasHelper;
-use Drupal\Core\Config\ConfigFactoryInterface;
-use GuzzleHttp\Psr7;
-use GuzzleHttp\Exception\ClientException;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Drupal\yse_userdata\YseUserdataManagerInterface;
 
 /**
- * Provides a CasAttributesSubscriber.
+ * Gets directory data to add to the attributes from CAS.
  */
 class CasBaggagehandler {
 
+  public function __construct(
+    protected YseUserdataManagerInterface $userdataManager,
+  ) {}
+
   /**
-   * Used to dispatch CAS login events.
+   * Create new CasPropertyBag with CAS netid, and attributes if given.
    *
-   * @var \Symfony\Component\EventDispatcher\EventDispatcherInterface
-   */
-  protected $eventDispatcher;
-
-  /**
-   * The CAS Helper.
-   *
-   * @var \Drupal\cas\Service\CasHelper
-   */
-  protected $casHelper;
-
-
-  /**
-   * Constructor.
-   * 
-   * @param \Symfony\Component\EventDispatcher\EventDispatcherInterface $event_dispatcher
-   *   The configuration factory to get module settings.
-   * @param \Drupal\cas\Service\CasHelper $cas_helper
-   */
-  public function __construct(EventDispatcherInterface $event_dispatcher, CasHelper $cas_helper) {
-    $this->eventDispatcher = $event_dispatcher;
-    $this->casHelper = $cas_helper;
-  }
-
-
-
- 
-  /**
-   * Create new CasPropertyBag with CAS netid, 
-   * fill with attributes if given.  Might add attribute type tests
-   * 
    * @param string $casusr
    *   Netid.
-   * 
    * @param array|null $attributes
-   *   ex:  ['roles' => $roles, 'mail' => $cas_init_address ]
-   * 
-   * @return \Drupal\cas\CasPropertyBag $casbag
+   *   Ex:  ['roles' => $roles, 'mail' => $cas_init_address ].
+   *
+   * @return \Drupal\cas\CasPropertyBag
    *   Returning a bag with cas handle and optional attributes.
    */
-  public function openNewCasPropertyBag($casusr, $attributes = NULL){
+  public function openNewCasPropertyBag($casusr, $attributes = NULL) {
     $casbag = new CasPropertyBag($casusr);
-    $casbag->setAttributes($attributes);
+    $casbag->setAttributes($attributes ?? []);
     return $casbag;
   }
 
   /**
-   * Fill the CasPropertyBag with more attributes, taken from lookup.
-   * 
+   * Looks a user up in the directory.
+   *
+   * @param string $casusr
+   *   Netid.
+   *
+   * @return array
+   *   The attributes, or an empty array if the lookup failed.
    */
   public function pickAndPack($casusr) {
-    // Need to call a class that handles its own plugins here or something.
-    // next Subscriber will deal with fields and roles
-    $ysemgr = \Drupal::service('yse_userdata.manager');
-    $yseobj = $ysemgr->lookupkey($casusr);
-    $ysedat = $yseobj->fetchUserdata('yalesites_dirproxy');
-    return $ysedat;
-    // now you have the atts, you need to map using event and bag and dispatch
+    return $this->userdataManager->lookupkey($casusr)?->fetchUserdata('yalesites_dirproxy') ?? [];
   }
+
 }

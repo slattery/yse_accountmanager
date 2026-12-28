@@ -1,5 +1,11 @@
 name: YSE User data manager
 type: module
 description: YSE User and Profile utilities
-core_version_requirement: '^9 || ^10'
+core_version_requirement: ^11.5
+version: v3.0.0
 package: YSE WebOps
+dependencies:
+  - drupal:node
+  - drupal:taxonomy
+  - externalauth:externalauth
+  - views_bulk_operations:views_bulk_operations

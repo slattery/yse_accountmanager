@@ -2,29 +2,27 @@
 
 /**
  * @file
- * Enables the use of personal and site-wide contact forms.
+ * Shows directory data on user accounts.
  */
 
-use Drupal\Core\Url;
+declare(strict_types=1);
+
+use Drupal\cas_attributes\Model\SyncFrequency;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Routing\RouteMatchInterface;
-use Drupal\user\Entity\User;
 
 /**
- * Implements hook_help().
+ * Checks if the directory title of a user is updated at each login.
+ *
+ * This is the case for users with a CAS account, if YSE CAS Extras is installed
+ * and CAS Attributes maps fields on every login.
+ *
+ * @internal
  */
-function yse_userdata_help($route_name, RouteMatchInterface $route_match) {
-
-  switch ($route_name) {
-    case 'help.page.yse_userdata':
-      $output = '';
-      $output .= '<h3>' . t('About') . '</h3>';
-      $output .= '<p>' . t('The YSE User Data module saves Directory lookup data in the user.data store rather than in entity fields.') . '</p>';
-      $output .- '<p>' . t('Huge debt to  https://git.drupalcode.org/project/file_mdm/ for its example of plugin structure.') . '</p>';
-      return $output;
-  }
+function _yse_userdata_title_is_synced(int $uid): bool {
+  return \Drupal::moduleHandler()->moduleExists('yse_cas_extras')
+    && \Drupal::config('cas_attributes.settings')->get('field.sync_frequency') === SyncFrequency::EveryLogin->value
+    && \Drupal::service('externalauth.authmap')->get($uid, 'cas');
 }
-
 
 /**
  * Implements hook_form_FORM_ID_alter().
@@ -33,51 +31,61 @@ function yse_userdata_help($route_name, RouteMatchInterface $route_match) {
  *
  * @see \Drupal\user\ProfileForm::form()
  */
-function yse_userdata_form_user_form_alter(&$form, FormStateInterface $form_state) {
-  // make sure that we are allowing lookups system wide before altering this form
-  $lookups_enabled = \Drupal::configFactory()->getEditable('yse_userdata.settings')->get('enable_directory_lookups');
-  
-  if ((bool)$lookups_enabled){
-    $form['directory_lookups'] = [
-        '#type' => 'details',
-        '#title' => t('Directory Attributes'),
-        '#open' => TRUE,
-        '#weight' => 5,
-    ];
-    $account = $form_state->getFormObject()->getEntity();
-    // TBD must determine if this is masquerade safe.
-    if (!\Drupal::currentUser()->isAnonymous() && $account->id()) {
-        $account_upi   = \Drupal::service('user.data')->get('yse_userdata', $account->id(), 'upi');
-        $account_title = \Drupal::service('user.data')->get('yse_userdata', $account->id(), 'utitle');
-
-        $disable_entry = empty(array_intersect(['administrator'], \Drupal::currentUser()->getRoles()));
-    }
-    $form['directory_lookups']['upi'] = [
-        '#type' => 'textfield',
-        '#title' => t('UPI Attribute'),
-        '#disabled' => $disable_entry,
-        '#default_value' => $account_upi ?? null,
-        '#description' => t('Your UPI number. Used for SSO and other functions.'),
-    ];
-    $form['directory_lookups']['utitle'] = [
-        '#type' => 'textfield',
-        '#title' => t('Title Attribute'),
-        '#disabled' => $disable_entry,
-        '#default_value' => $account_title ?? null,
-        '#description' => t('Your title as found in the directory. May differ in profiles.'),
-    ];
-    $form['actions']['submit']['#submit'][] = 'yse_userdata_user_profile_form_submit';
+function yse_userdata_form_user_form_alter(&$form, FormStateInterface $form_state): void {
+  // Make sure that we are allowing lookups system wide.
+  if (!\Drupal::configFactory()->getEditable('yse_userdata.settings')->get('enable_directory_lookups')) {
+    return;
   }
+  /** @var \Drupal\Core\Entity\EntityFormInterface $form_object */
+  $form_object = $form_state->getFormObject();
+  $uid = $form_object->getEntity()->id();
+  $user_data = \Drupal::service('user.data');
+
+  // TBD must determine if this is masquerade safe.
+  $disabled = !in_array('administrator', \Drupal::currentUser()->getRoles(), TRUE);
+  $title_is_synced = $uid && _yse_userdata_title_is_synced((int) $uid);
+
+  $form['directory_lookups'] = [
+    '#type' => 'details',
+    '#title' => t('Directory Attributes'),
+    '#open' => TRUE,
+    '#weight' => 5,
+  ];
+  $form['directory_lookups']['upi'] = [
+    '#type' => 'textfield',
+    '#title' => t('UPI Attribute'),
+    '#disabled' => $disabled,
+    '#default_value' => $uid ? $user_data->get('yse_userdata', $uid, 'upi') : NULL,
+    '#description' => t('Your UPI number, as found in the directory.'),
+  ];
+  $form['directory_lookups']['title'] = [
+    '#type' => 'textfield',
+    '#title' => t('Title Attribute'),
+    '#disabled' => $disabled || $title_is_synced,
+    '#default_value' => $uid ? $user_data->get('yse_userdata', $uid, 'title') : NULL,
+    '#description' => $title_is_synced
+      ? t('Your title as found in the directory. It is updated each time you log in. May differ in profiles.')
+      : t('Your title as found in the directory. May differ in profiles.'),
+  ];
+  // The key "title" could be used by a field.
+  $form['directory_lookups']['title']['#parents'] = ['yse_userdata_title'];
+  $form['actions']['submit']['#submit'][] = 'yse_userdata_user_profile_form_submit';
 }
 
 /**
- * Submit callback for the user profile form to save the contact page setting.
+ * Submit callback for the user profile form to save the directory attributes.
  */
-function yse_userdata_user_profile_form_submit($form, FormStateInterface $form_state) {
-  $account = $form_state->getFormObject()->getEntity();
-  if ($account->id() && $form_state->hasValue('upi')) {
-    \Drupal::service('user.data')->set('yse_userdata', $account->id(), 'upi', $form_state->getValue('upi'));
-    \Drupal::service('user.data')->set('yse_userdata', $account->id(), 'utitle', $form_state->getValue('utitle'));
+function yse_userdata_user_profile_form_submit(array $form, FormStateInterface $form_state): void {
+  /** @var \Drupal\Core\Entity\EntityFormInterface $form_object */
+  $form_object = $form_state->getFormObject();
+  $uid = $form_object->getEntity()->id();
+  if (!$uid || !$form_state->hasValue('upi')) {
+    return;
+  }
+  $user_data = \Drupal::service('user.data');
+  $user_data->set('yse_userdata', $uid, 'upi', $form_state->getValue('upi'));
+  if (!_yse_userdata_title_is_synced((int) $uid)) {
+    $user_data->set('yse_userdata', $uid, 'title', $form_state->getValue('yse_userdata_title'));
   }
 }
 
@@ -88,7 +96,7 @@ function yse_userdata_user_profile_form_submit($form, FormStateInterface $form_s
  *
  * @see \Drupal\user\AccountSettingsForm
  */
-function yse_userdata_form_user_admin_settings_alter(&$form, FormStateInterface $form_state) {
+function yse_userdata_form_user_admin_settings_alter(&$form, FormStateInterface $form_state): void {
   $form['enable_directory_lookups'] = [
     '#type' => 'details',
     '#title' => t('Enable Directory Lookups'),
@@ -98,10 +106,10 @@ function yse_userdata_form_user_admin_settings_alter(&$form, FormStateInterface 
   $form['enable_directory_lookups']['enable_directory_lookups'] = [
     '#type' => 'checkbox',
     '#title' => t('Enable the Directory lookups for additional userdata'),
-    '#description' => t('Directory lookup actions will attempt to find attributes not carried by the CAS payload.'),
+    '#description' => t('Shows the UPI and the title from the directory on the user form. The lookups themselves are not affected.'),
     '#default_value' => \Drupal::configFactory()->getEditable('yse_userdata.settings')->get('enable_directory_lookups'),
   ];
-  // Add submit handler to save contact configuration.
+  // Add submit handler to save the setting.
   $form['#submit'][] = 'yse_userdata_form_user_admin_settings_submit';
 }
 
@@ -110,9 +118,8 @@ function yse_userdata_form_user_admin_settings_alter(&$form, FormStateInterface 
  *
  * @see yse_userdata_form_user_admin_settings_alter()
  */
-function yse_userdata_form_user_admin_settings_submit($form, FormStateInterface $form_state) {
+function yse_userdata_form_user_admin_settings_submit(array $form, FormStateInterface $form_state): void {
   \Drupal::configFactory()->getEditable('yse_userdata.settings')
-    ->set('enable_directory_lookups', $form_state->getValue('enable_directory_lookups'))
+    ->set('enable_directory_lookups', (bool) $form_state->getValue('enable_directory_lookups'))
     ->save();
 }
-

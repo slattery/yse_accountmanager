@@ -1,16 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\yse_userdata;
 
 /**
- * Exception thrown by file_mdm and plugins on failures.
+ * Exception thrown on failures.
  */
 class YseUserdataException extends \Exception {
 
   /**
    * Constructs a YseUserdataException object.
    */
-  public function __construct($message, $plugin_id = NULL, $method = NULL, \Exception $previous = NULL) {
+  public function __construct($message, $plugin_id = NULL, $method = NULL, ?\Throwable $previous = NULL) {
     $msg = $message;
     $msg .= $plugin_id ? " (plugin: {$plugin_id})" : "";
     $msg .= $method ? " (method: {$method})" : "";
