@@ -2,37 +2,18 @@
 
 /**
  * @file
- * Examples demonstrating how to implement and invoke hooks.
+ * Adds directory data to accounts from CAS.
  */
+
+declare(strict_types=1);
 
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Routing\RouteMatchInterface;
-
-/**
- * Implements hook_help().
- */
-function yse_cas_extras_help($route_name, RouteMatchInterface $route_match) {
-  if ($route_name == 'help.page.yse_cas_extras') {
-    $text = file_get_contents(__DIR__ . '/README.md');
-    if (!Drupal::moduleHandler()->moduleExists('markdown')) {
-      return '<pre>' . $text . '</pre>';
-    }
-    else {
-      /** @var \Drupal\markdown\PluginManager\ParserManagerInterface $parser_manager */
-      $parser_manager = \Drupal::service('plugin.manager.markdown.parser');
-      $parser = $parser_manager->getDefaultParser([
-        'render_strategy' => ['type' => 'none'],
-      ]);
-      return $parser->parse($text);
-    }
-  }
-  return NULL;
-}
+use Drupal\yse_cas_extras\Form\BulkCasAddUsers;
 
 /**
  * Implements hook_form_FORM_ID_alter().
  */
-function yse_cas_extras_form_bulk_add_cas_users_alter(&$form, FormStateInterface $form_state, $form_id) {
-  // From Drupal\yse_cas_extras\Form\BulkCasAddUsers.
-  $form['actions']['submit']['#submit'][] = '\Drupal\yse_cas_extras\Form\BulkCasAddUsers::parseLines';
+function yse_cas_extras_form_bulk_add_cas_users_alter(&$form, FormStateInterface $form_state, $form_id): void {
+  // Submit handlers on the button replace the one of the form.
+  $form['actions']['submit']['#submit'][] = [BulkCasAddUsers::class, 'parseLines'];
 }

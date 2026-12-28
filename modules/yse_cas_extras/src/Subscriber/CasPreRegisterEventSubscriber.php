@@ -1,90 +1,52 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\yse_cas_extras\Subscriber;
 
 use Drupal\cas\Event\CasPreRegisterEvent;
-use Drupal\cas\Service\CasHelper;
-use Drupal\cas_attributes\Form\CasAttributesSettings;
+use Drupal\cas_attributes\Model\SyncFrequency;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\yse_cas_extras\Service\CasBaggagehandler;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
- * Provides a CasAttributesSubscriber.
+ * Adds directory data to the CAS attributes when a user is registered.
  */
 class CasPreRegisterEventSubscriber implements EventSubscriberInterface {
 
-
-  /**
-   * Local bagger.
-   *
-   * @var string
-   */
-  protected $baggagehandler;
-
-  /**
-   * Settings object for CAS attributes.
-   *
-   * @var \Drupal\Core\Config\Config
-   */
-  protected $casattsettings;
-
-  /**
-   * Constructor.
-   *
-   * @param \Drupal\yse_cas_extras\Service\CasBaggagehandler $baggage_handler
-   *   YSE Cas Property Bag attribute attendant.
-   * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
-   *   The configuration factory to get module settings.
-   */
-  public function __construct(CasBaggagehandler $baggage_handler, ConfigFactoryInterface $config_factory) {
-    $this->baggagehandler = $baggage_handler;
-    $this->casattsettings = $config_factory->get('cas_attributes.settings');
-  }
-
-  /**
-   * Set priorities to populate bag before normal CAS Attribute process.
-   *  From drupal docs: Event subscribers with higher priority numbers get executed first
-   */
+  public function __construct(
+    protected CasBaggagehandler $baggageHandler,
+    protected ConfigFactoryInterface $configFactory,
+  ) {}
 
   /**
    * {@inheritdoc}
    */
-  public static function getSubscribedEvents() {
-    $events[CasHelper::EVENT_PRE_REGISTER][] = ['onPreRegister', 10];
-    return $events;
+  public static function getSubscribedEvents(): array {
+    // Fill the bag before CAS Attributes maps it to fields and roles, with the
+    // priority -1. A higher number runs first.
+    return [CasPreRegisterEvent::class => [['onPreRegister', 10]]];
   }
 
   /**
-   * Subscribe to the CasPreRegisterEvent.
-   *
-   * @param \Drupal\cas\Event\CasPreRegisterEvent $event
-   *   The CasPreAuthEvent containing property information.
+   * Adds directory data, unless CAS Attributes never maps fields.
    */
-  public function onPreRegister(CasPreRegisterEvent $event) {
-    if ($this->casattsettings->get('field.sync_frequency') !== CasAttributesSettings::SYNC_FREQUENCY_NEVER) {
-      // Perform lookup and set event properties and cas property bag attributes.
-      // next Subscriber should deal with fields and roles using the CAS Attributes mapping.
-      $cas_username = $event->getCasPropertyBag()->getOriginalUsername();
-      // Uid here should be fed to externalauth.authmap, it is not the drupal uid.
-      $event->getCasPropertyBag()->setAttribute('uid', $cas_username);
-      $basket = $this->baggagehandler->pickAndPack($cas_username);
-      $merged = array_merge($event->getCasPropertyBag()->getAttributes(), $basket);
-      $event->getCasPropertyBag()->setAttributes($merged);
+  public function onPreRegister(CasPreRegisterEvent $event): void {
+    if ($this->configFactory->get('cas_attributes.settings')->get('field.sync_frequency') === SyncFrequency::Never->value) {
+      return;
+    }
+    $bag = $event->getCasPropertyBag();
+    $netid = $bag->getOriginalUsername();
+    // This is the NetID, not the ID of the Drupal user.
+    $bag->setAttributes(array_merge($bag->getAttributes(), ['uid' => $netid], $this->baggageHandler->pickAndPack($netid)));
 
-      // Uncomment to find out what we have
-      // dpr($event->getCasPropertyBag()->getAttributes(), $return = FALSE, $name = 'prereg');
-      // Hopefull here the event is in tact with a full bag.
-      // shop and fill should set the name attribute to first, last.  the cas event holds the original username (netid)
-      // and drupal username (also set to netid by cas) in module props not in the bag attributes.
-      // So we set this at the event level after we have retrieved them in the bag.  The externalauth register() function
-      // takes both username variants, so we inject them into the cas event object here as a subscriber to the pre-register
-      // event.  If we do not do this, the CAS code just sets netid to both cas and drupal.
-      // Name is a calculated field in the yse_userdata service, but could be overridden here.
-      $cas_nicename = $event->getCasPropertyBag()->getAttribute('name');
-      if (!empty($cas_nicename)) {
-        $event->setDrupalUsername($cas_nicename);
-      }
+    // Use the first and last name as the Drupal username. Otherwise, CAS would
+    // use the NetID. The authmap table of External Authentication connects the
+    // NetID to the account.
+    $name = $bag->getAttribute('name');
+    if (is_string($name) && $name !== '') {
+      $event->setDrupalUsername($name);
     }
   }
 

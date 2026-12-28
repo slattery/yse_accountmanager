@@ -1,117 +1,86 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\yse_cas_extras\Subscriber;
 
-use Drupal\cas_attributes\Form\CasAttributesSettings;
+use Drupal\cas_attributes\Model\SyncFrequency;
+use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\externalauth\Event\ExternalAuthEvents;
 use Drupal\externalauth\Event\ExternalAuthRegisterEvent;
+use Drupal\yse_userdata\Traits\YseProfileRepackagingTrait;
+use Drupal\yse_userdata\YseUserdataManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
- * Provides a ExternalAuthRegisterEventSubscriber.
+ * Stores directory data and creates a profile after a user is registered.
  */
 class ExternalAuthRegisterEventSubscriber implements EventSubscriberInterface {
 
-  use \Drupal\yse_userdata\Traits\YseProfileRepackagingTrait;
+  use YseProfileRepackagingTrait;
 
-  /**
-   * The logger.
-   *
-   * @var \Psr\Log\LoggerInterface
-   */
-  protected $logger;
-
-  /**
-   * Settings object for CAS attributes.
-   *
-   * @var \Drupal\Core\Config\Config
-   */
-  protected $casattsettings;
-
-  /**
-   * Constructor.
-   *
-   * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
-   *   The configuration factory to get module settings.
-   * @param \Psr\Log\LoggerInterface $logger_instance
-   *   The logger service.
-   */
-  public function __construct(ConfigFactoryInterface $config_factory, LoggerInterface $logger_instance) {
-    $this->casattsettings = $config_factory->get('cas_attributes.settings');
-    $this->logger = $logger_instance;
-  }
-
-  /**
-   * Set priorities to populate bag before normal CAS Attribute process.
-   *  From drupal docs: Event subscribers with higher priority numbers get executed first
-   */
+  public function __construct(
+    protected ConfigFactoryInterface $configFactory,
+    protected LoggerInterface $logger,
+    protected YseUserdataManagerInterface $userdataManager,
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected CacheBackendInterface $cache,
+  ) {}
 
   /**
    * {@inheritdoc}
    */
-  public static function getSubscribedEvents() {
-    $events[ExternalAuthEvents::REGISTER][] = ['onRegister', 1];
-    return $events;
+  public static function getSubscribedEvents(): array {
+    return [ExternalAuthEvents::REGISTER => [['onRegister', 1]]];
   }
 
   /**
-   * Subscribe to the ExternalAuthRegisterEvent.
+   * Stores directory data and creates a profile for users from CAS.
    *
-   * @param \Drupal\externalauth\Event\ExternalAuthRegisterEvent $event
-   *   The ExternalAuthRegisterEvent containing property information.
-   *   gives you UserInterface $account, $provider, $authname, $data = NULL.
+   * Nothing is done if CAS Attributes never maps fields.
    */
-  public function onRegister(ExternalAuthRegisterEvent $event) {
+  public function onRegister(ExternalAuthRegisterEvent $event): void {
+    if ($event->getProvider() !== 'cas'
+      || $this->configFactory->get('cas_attributes.settings')->get('field.sync_frequency') === SyncFrequency::Never->value) {
+      return;
+    }
+    $netid = $event->getAuthname();
+    $uid = $event->getAccount()->id();
 
-    $ysecas = $event->getAuthname();
-    $yseusr = $event->getAccount();
-    $ysepro = $event->getProvider();
-
-    if ($ysepro == 'cas') {
-      if ($this->casattsettings->get('field.sync_frequency') !== CasAttributesSettings::SYNC_FREQUENCY_NEVER) {
-
-        $ysemgr = \Drupal::service('yse_userdata.manager');
-        $yseobj = $ysemgr->lookupkey($ysecas);
-        // Hopefully this is still cached!
-        $ysedat = $yseobj->fetchUserdata('yalesites_dirproxy');
-
-        foreach (['title', 'upi', 'netid'] as $k) {
-          if ($ysedat[$k]) {
-            $yseobj->setUserdata($yseusr->id(), $k, $ysedat[$k]);
-            // Kind of like
-            // \Drupal::service('user.data')->set('yse_userdata', $yseusr->id(), 'upi', $ysedat['upi'] );.
-          }
-        }
-
-        // Create profile stub.
-        $notuniq = \Drupal::entityQuery('node')
-          ->accessCheck(FALSE)
-          ->condition('type', 'yse_detail_profile')
-          ->condition('field_yse_netid', $ysecas);
-        $collisions = $notuniq->count()->execute();
-        // Add some updateOK flag in the future.
-        if ($collisions == 0) {
-          $target_migration = 'yse_accountmgr_migrateusers';
-          $cache            = \Drupal::cache()->get("hash:{$target_migration}:{$ysecas}");
-          // Might change to tempstore over cache, more appropriate.
-          // Not sure this is plugnplay yet.
-          $migrateprops = $cache->data;
-          // dpr($cache->data, $return = FALSE, $name = 'mogrationcheck');
-          // \Drupal\yse_userdata\Traits\YseProfileRepackagingTrait.
-          $packed       = !empty($migrateprops) ? array_merge($migrateprops, $ysedat) : $ysedat;
-          $profileprops = $this->profileprep($packed);
-          // Could run a separate cache check for yse_migration_csv_users key....
-          // or can I look into migration data directly?
-          $profileprops['type'] = 'yse_detail_profile';
-          $profileprops['uid']  = $yseusr->id();
-          $profile_storage      = \Drupal::entityTypeManager()->getStorage('node');
-          $profile              = $profile_storage->create($profileprops);
-          $profile->save();
-        }
+    $lookup = $this->userdataManager->lookupkey($netid);
+    $data = $lookup?->fetchUserdata('yalesites_dirproxy') ?? [];
+    foreach (['title', 'upi', 'netid'] as $key) {
+      if (!empty($data[$key])) {
+        $lookup->setUserdata($uid, $key, $data[$key]);
       }
     }
+
+    // Create a profile stub, unless there is a profile already.
+    $storage = $this->entityTypeManager->getStorage('node');
+    $has_profile = $storage->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('type', 'yse_detail_profile')
+      ->condition('field_yse_netid', $netid)
+      ->range(0, 1)
+      ->execute();
+    if ($has_profile) {
+      return;
+    }
+
+    // Might change to tempstore over cache, more appropriate.
+    $cache = $this->cache->get("hash:yse_accountmgr_migrateusers:{$netid}");
+    $data = array_merge($cache && is_array($cache->data) ? $cache->data : [], $data);
+    if (empty($data['name'])) {
+      $this->logger->warning('No profile was created for %netid, because the directory lookup did not return a name.', ['%netid' => $netid]);
+      return;
+    }
+    $storage->create([
+      'type' => 'yse_detail_profile',
+      'uid' => $uid,
+    ] + $this->profileprep($data))->save();
   }
 
 }

@@ -1,97 +1,52 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\yse_cas_extras\Subscriber;
 
 use Drupal\cas\Event\CasPostLoginEvent;
-use Drupal\cas\Service\CasHelper;
 use Drupal\cas\Service\CasUserManager;
-use Drupal\cas_attributes\Form\CasAttributesSettings;
+use Drupal\cas_attributes\Model\SyncFrequency;
 use Drupal\Core\Config\ConfigFactoryInterface;
-use Drupal\yse_cas_extras\Service\CasBaggagehandler;
+use Drupal\yse_userdata\YseUserdataManagerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
-// PostSub is here to perform user.data operations when check is EVERY.
-// BUT UPI won't change, title might.
 /**
- * Provides a CasAttributesSubscriber.
+ * Updates the stored directory data of a user after a login.
  */
 class CasPostLoginEventSubscriber implements EventSubscriberInterface {
 
-  /**
-   * Local mgr.
-   *
-   * @var string
-   */
-  protected $casusermanager;
-
-  /**
-   * Local bagger.
-   *
-   * @var string
-   */
-  protected $baggagehandler;
-
-
-  /**
-   * Settings object for CAS attributes.
-   *
-   * @var \Drupal\Core\Config\Config
-   */
-  protected $casattsettings;
-
-  /**
-   * Constructor.
-   *
-   * @param \Drupal\yse_cas_extras\Service\CasBaggagehandler $baggage_handler
-   *   YSE Cas Property Bag attribute attendant.
-   * @param \Drupal\cas\Service\CasUserManager $cas_user_manager
-   *   YSE Cas Property Bag attribute attendant.
-   * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
-   *   The configuration factory to get module settings.
-   */
-  public function __construct(CasBaggagehandler $baggage_handler, CasUserManager $cas_user_manager, ConfigFactoryInterface $config_factory) {
-    $this->baggagehandler = $baggage_handler;
-    $this->casusermanager = $cas_user_manager;
-    $this->casattsettings = $config_factory->get('cas_attributes.settings');
-  }
-
-  /**
-   * Set priorities to populate bag before normal CAS Attribute process.
-   *  From drupal docs: Event subscribers with higher priority numbers get executed first
-   */
+  public function __construct(
+    protected YseUserdataManagerInterface $userdataManager,
+    protected CasUserManager $casUserManager,
+    protected ConfigFactoryInterface $configFactory,
+  ) {}
 
   /**
    * {@inheritdoc}
    */
-  public static function getSubscribedEvents() {
-    $events[CasHelper::EVENT_POST_LOGIN][] = ['onPostLogin', 21];
-    return $events;
+  public static function getSubscribedEvents(): array {
+    return [CasPostLoginEvent::class => [['onPostLogin', 21]]];
   }
 
   /**
-   * Subscribe to the CasPreLoginEvent.
-   *
-   * @param \Drupal\cas\Event\CasPostLoginEvent $event
-   *   The CasPostLoginEvent containing account and property information. CHECK OVERWRITE!
-   *   you get UserInterface $account, CasPropertyBag $cas_property_bag (hopefully stuffed from lookup)
+   * Stores the title and UPI, if CAS Attributes maps fields on every login.
    */
-  public function onPostLogin(CasPostLoginEvent $event) {
-    $yseusr = $event->getAccount();
-    $ysecas = $this->casusermanager->getCasUsernameForAccount($yseusr->id());
-
-    if ($this->casattsettings->get('field.sync_frequency') == CasAttributesSettings::SYNC_FREQUENCY_EVERY_LOGIN) {
-
-      $ysemgr = \Drupal::service('yse_userdata.manager');
-      $yseobj = $ysemgr->lookupkey($ysecas);
-      // Hopefully this is still cached but every login is harsh.
-      $ysedat = $yseobj->fetchUserdata('yalesites_dirproxy');
-
-      foreach (['title', 'upi'] as $k) {
-        if ($ysedat[$k]) {
-          $yseobj->setUserdata($yseusr->id(), $k, $ysedat[$k]);
-          // Kind of like
-          // \Drupal::service('user.data')->set('yse_userdata', $yseusr->id(), 'upi', $ysedat['upi'] );.
-        }
+  public function onPostLogin(CasPostLoginEvent $event): void {
+    if ($this->configFactory->get('cas_attributes.settings')->get('field.sync_frequency') !== SyncFrequency::EveryLogin->value) {
+      return;
+    }
+    $uid = $event->getAccount()->id();
+    $netid = $this->casUserManager->getCasUsernameForAccount((int) $uid);
+    if (!$netid) {
+      return;
+    }
+    $lookup = $this->userdataManager->lookupkey($netid);
+    // This is cached, unless the lookup before the login failed.
+    $data = $lookup->fetchUserdata('yalesites_dirproxy') ?? [];
+    foreach (['title', 'upi'] as $key) {
+      if (!empty($data[$key])) {
+        $lookup->setUserdata($uid, $key, $data[$key]);
       }
     }
   }
