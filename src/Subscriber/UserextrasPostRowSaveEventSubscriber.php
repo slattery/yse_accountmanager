@@ -147,13 +147,6 @@ class UserextrasPostRowSaveEventSubscriber implements EventSubscriberInterface {
           $profile->save();
         }
       }
-
-      if($is_allowed['add_discourse']){
-        if (\Drupal::hasService('yse_accountmanager.discourseutils')) {
-          $parameters = [];
-          $discourser = \Drupal::service('yse_accountmanager.discourseutils')->sync_sso($parameters, $uid);
-        }
-      }
     }
   }
 }

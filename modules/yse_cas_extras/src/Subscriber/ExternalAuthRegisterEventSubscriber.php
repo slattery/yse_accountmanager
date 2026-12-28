@@ -109,12 +109,6 @@ class ExternalAuthRegisterEventSubscriber implements EventSubscriberInterface {
           $profile              = $profile_storage->create($profileprops);
           $profile->save();
         }
-
-        // set up discourse if we can
-        if (\Drupal::hasService('yse_accountmanager.discourseutils')) {
-          $parameters = [];
-          $discourser = \Drupal::service('yse_accountmanager.discourseutils')->sync_sso($parameters, $yseusr->id());
-        }
       }
     }
   }
